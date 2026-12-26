@@ -1,0 +1,106 @@
+# Contributing to LightTab
+
+Reports and pull requests are welcome in English or Chinese. Include the
+LightTab version, macOS version, chip, number of displays and a short sequence
+of steps. For a switching issue, specify the initial app, window states,
+Spaces and expected target. Remove private titles and paths from attachments.
+
+## Local builds
+
+Use a native Apple silicon shell and Xcode or Command Line Tools with Swift
+5.9 or newer. Run these commands from the project root. The app has no
+third-party dependencies. The release scripts compile the single module
+directly with `swiftc`. SwiftPM is used for the debug commands.
+
+| Command | Output or effect |
+| --- | --- |
+| `swift build -c debug` | Development executable with diagnostic commands |
+| `./scripts/make_app.sh` | Signed `dist/LightTab.app` |
+| `./scripts/make_dmg.sh` | App, versioned DMG and `dist/SHA256SUMS.txt` |
+| `./scripts/install.sh` | Build, replace the copy in Applications and launch it |
+
+For the app icon, run `swift scripts/make_icon.swift` and then
+`iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns`.
+Commit the generator and final ICNS together.
+
+A clean checkout uses ad hoc signing. To choose a signing identity you own,
+set `LIGHTTAB_SIGN_IDENTITY` for the build, or use the local Git setting
+`lighttab.signIdentity`. The environment variable takes precedence.
+`LIGHTTAB_SIGN_IDENTITY=- ./scripts/make_dmg.sh` explicitly selects ad hoc
+signing. Keep private keys outside the repository. A signature change can
+require granting permissions again.
+
+The installer stages and verifies a signed copy on the destination volume
+before asking the previous instance to quit. It uses an atomic swap on
+upgrade. If opening fails or the new process exits during the initial check,
+it attempts to restore the previous bundle and reopen it if it was running.
+If another copy is running elsewhere, quit it first.
+
+## Tests
+
+| Command | Requirements and effects |
+| --- | --- |
+| `./scripts/test.sh logic` | Window filtering and full-screen grouping using fixed snapshots. Runs without a desktop or Accessibility. |
+| `./scripts/test.sh` | Interactive Mac and a terminal with Accessibility permission. Launches test apps, briefly installs an event tap and exercises the panel. |
+| `./scripts/test.sh --full` | Also changes focus and Spaces, sends shortcuts and moves the pointer. Run while idle with the intended build installed and running. |
+| `./scripts/test.sh shots` | Also needs Screen Recording. Writes sample screenshots under `.build/regression/shots/`. |
+
+The default suite runs the snapshot checks within the detection group. For a
+specific group, use e.g. `./scripts/test.sh detection`. Check the summary for
+skipped groups. An unavailable permission or display can skip an interactive
+test. Review any logs and images before sharing them.
+
+CI runs the debug build, snapshot checks, installer type checking and an ad
+hoc release build on macOS. Test actual switching on an interactive Mac. A
+change to window detection should cover ordinary and full-screen windows
+from the same app, a hidden or minimized app, and a missing Space snapshot.
+
+## Where to look
+
+- [HotkeyTap](Sources/LightTab/HotkeyTap.swift) forwards key and modifier
+  events to [SwitcherController](Sources/LightTab/SwitcherController.swift).
+  Keep cross-process work off the keyboard callback. A quick release can
+  commit a pending selection before the window snapshot arrives.
+- [AppEnumerator](Sources/LightTab/AppEnumerator.swift) groups normal windows
+  by process and assigns each full-screen window its own recent-use entry.
+  [SpaceProbe](Sources/LightTab/SpaceProbe.swift) uses dynamically resolved
+  macOS symbols. [StowedWindows](Sources/LightTab/StowedWindows.swift) checks
+  ambiguous windows through Accessibility with a shared 24 ms wait budget.
+- [DockActivator](Sources/LightTab/DockActivator.swift) locates apps by
+  bundle path. [WindowAccess](Sources/LightTab/WindowAccess.swift) resolves
+  specific targets across Spaces. Check the app-level fallback after macOS
+  upgrades.
+
+### Diagnostics
+
+Run `swift run -c debug LightTab --list` to inspect the switch targets.
+The debug executable also accepts `--axdiag`, `--jump`, `--show` and
+`--stress`. These commands can reveal window details or affect focus. Read
+[Privacy](PRIVACY.md#development-and-feedback) before sharing results.
+
+## Before a release
+
+1. Update the version and build number in `scripts/make_app.sh`, both
+   installation notes in `docs/` and [the changelog](CHANGELOG.md).
+2. Test a fresh checkout with `./scripts/test.sh logic` and
+   `LIGHTTAB_SIGN_IDENTITY=- ./scripts/make_dmg.sh`. Run the interactive
+   suite on a Mac with the intended release build.
+3. Build the release with the intended local identity. In `dist/`, run
+   `shasum -a 256 -c SHA256SUMS.txt`. Verify the app inside the image with
+   `codesign --verify --strict` and check its version and signing identity.
+4. On a Mac with default security settings, download the image through a
+   browser. Check first launch, permission setup, switching and upgrading
+   from the previous build. Record any prompts or reauthorization.
+5. Attach the DMG and its matching checksum to the corresponding release.
+   Keep build outputs out of Git.
+
+## 中文开发说明
+
+欢迎用中文提交问题和改动。请说明系统、版本、显示器、窗口状态和复现步骤，
+提交截图或日志前请隐去私密信息。编译方法见[中文首页](README.zh-CN.md)。
+
+先跑 `./scripts/test.sh logic` 检查窗口筛选和全屏排序。常规测试
+`./scripts/test.sh` 需要终端的辅助功能权限，会启动测试应用并短时接管快捷键。
+`--full` 会切换桌面、发送按键、移动鼠标并测试正在运行的版本，请在空闲时运行。
+`shots` 还需要屏幕录制权限。检查输出中是否有跳过的组。
+提交改动时请注明跑过的测试和环境。

@@ -1,0 +1,35 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      LIGHTTAB_SIGN_IDENTITY: "-"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check scripts and debug build
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          swiftc -typecheck scripts/Install.swift
+          swift build -c debug
+      - name: Test window selection without Accessibility
+        run: ./scripts/test.sh logic
+      - name: Build and check the release
+        run: |
+          ./scripts/make_dmg.sh
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          codesign --verify --strict LightTab.app
+          plutil -lint LightTab.app/Contents/Info.plist
+          lipo -verify_arch arm64 LightTab.app/Contents/MacOS/LightTab

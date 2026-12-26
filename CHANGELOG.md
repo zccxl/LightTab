@@ -1,0 +1,25 @@
+# Changelog
+
+## 1.6.2 · Build 10 · Unreleased
+
+- Release builds exclude diagnostic commands and switcher debug logging.
+  The packaging script removes compiler debug paths and checks the result.
+- Fresh checkouts build with ad hoc signing. Local builds can select a
+  signing identity explicitly.
+- The source installer verifies a staged copy and can roll back a failed
+  launch after an upgrade.
+- The disk image includes English and Chinese instructions. The app bundle
+  includes the MIT license and privacy notes. Each DMG has a SHA-256 checksum.
+- Added a macOS workflow and window tests that run without Accessibility.
+
+## 1.6.1
+
+- Each full-screen window has its own switch target, badge and position in
+  recent history. Regular windows of the same app stay grouped.
+- Window queries run off the keyboard callback. A quick release can commit
+  the selection while the snapshot is pending.
+
+## 1.6.0
+
+- Adjust the panel from 60% to 180% with a live preview. Reopen LightTab to
+  access the menu when its menu bar icon is hidden.

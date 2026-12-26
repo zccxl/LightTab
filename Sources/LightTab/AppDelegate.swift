@@ -1,0 +1,259 @@
+import AppKit
+import notify
+import ServiceManagement
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private static let interceptKey = "LightTab.interceptEnabled"
+    private static let scaleKey = "LightTab.panelScale"
+
+    private let mru = MRU()
+    private lazy var switcher = SwitcherController(mru: mru)
+    private let tap = HotkeyTap()
+    private var statusItem: NSStatusItem?
+    private var interceptItem: NSMenuItem?
+    private var loginItem: NSMenuItem?
+    private var memoryItem: NSMenuItem?
+    private var sizeView: PanelSizeView?
+    private var isMenuOpen = false
+    // 懒创建：不弹权限引导就永远不构建这套窗口和约束
+    private lazy var onboarding: OnboardingWindowController = {
+        let controller = OnboardingWindowController()
+        controller.checkInterception = { [weak self] in
+            guard let self else { return .blocked }
+            if self.syncTap() { return .active }
+            return self.interceptEnabled ? .blocked : .turnedOff
+        }
+        return controller
+    }()
+    private var watchdog: Timer?
+    private var tccToken: Int32 = -1
+    /// 拦截是在有「辅助功能」授权时装上的；之后授权没了，就是运行中被撤销
+    private var tapReliesOnAccessibility = false
+    private var triedWithoutAccessibility = false
+
+    /// 用户要不要用 LightTab 替换系统切换器（菜单里的开关），重启后保持
+    private var interceptEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: Self.interceptKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.interceptKey) }
+    }
+
+    /// 用户在菜单里调的面板大小，重启后保持
+    private var panelScale: CGFloat {
+        get {
+            let saved = UserDefaults.standard.object(forKey: Self.scaleKey) as? Double ?? 1
+            guard saved.isFinite else { return 1 }
+            return min(max(saved, SwitcherController.scaleRange.lowerBound), SwitcherController.scaleRange.upperBound)
+        }
+        set { UserDefaults.standard.set(Double(newValue), forKey: Self.scaleKey) }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        HotkeyTap.shared = tap
+        tap.handler = switcher
+        switcher.scale = panelScale
+        removeLegacyData()
+        buildMenu()
+        #if DEBUG
+        runDebugFlags()
+        #endif
+
+        syncTap()
+        if interceptEnabled && !(tap.installed && Permissions.axOK) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                guard let self, self.interceptEnabled, !(self.tap.installed && Permissions.axOK),
+                      self.onboarding.window?.isVisible != true else { return }
+                self.showOnboarding(closesWhenReady: true)
+            }
+        }
+
+        // 授权或撤销授权时系统会立刻广播；权限状态可能稍后才生效，所以隔半秒再核对一次
+        notify_register_dispatch("com.apple.tcc.access.changed", &tccToken, .main) { [weak self] _ in
+            self?.syncTap()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.syncTap() }
+        }
+
+        // 自愈：tap 被系统禁用就重新启用（纯本地调用），漏掉广播时也能补上
+        let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.syncTap() }
+        RunLoop.main.add(t, forMode: .common)
+        watchdog = t
+    }
+
+    /// 菜单栏图标可能被用户藏起来了，那时再打开一次 LightTab，就在鼠标旁边弹出同一个菜单
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // 菜单关掉之前不会返回，所以放到这次系统事件处理完之后。不能放进主队列：
+        // 那样菜单开着时主队列一直被占住，⌘Tab 的面板就弹不出来了
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in self?.popUpMenu() }
+        return false
+    }
+
+    private func popUpMenu() {
+        guard !isMenuOpen, let menu = statusItem?.menu else { return }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        NSApp.giveFocusBack() // 重新打开时，系统把 LightTab 变成了前台应用
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        watchdog?.invalidate()
+        notify_cancel(tccToken)
+        tap.uninstall()
+    }
+
+    /// 让拦截状态符合“用户的开关 + 当前权限”。启动、开关、权限变化和看门狗都走这里。
+    /// 返回拦截是否正在生效
+    @discardableResult
+    private func syncTap() -> Bool {
+        let trusted = Permissions.axOK
+        if tap.installed {
+            if !interceptEnabled || (tapReliesOnAccessibility && !trusted) {
+                // 授权被撤销后还挂着拦截，会拖住整个系统的键盘鼠标，必须马上拆掉
+                switcher.dismiss()
+                tap.uninstall()
+            } else {
+                tap.ensureEnabled()
+            }
+        } else if interceptEnabled, trusted || (Permissions.listenOK && !triedWithoutAccessibility) {
+            // 只有「输入监控」时按理装不上，试一次就好，免得反复触发系统的授权弹窗
+            if !trusted { triedWithoutAccessibility = true }
+            tap.install()
+            tapReliesOnAccessibility = trusted
+        }
+        return tap.installed
+    }
+
+    /// 清掉旧版本留下的东西：/tmp 里的明文使用日志，和不再需要的窗口标记
+    private func removeLegacyData() {
+        unlink("/tmp/lighttab_trace.log")
+        for key in ["LightTab.hiddenWindowNumbers", "LightTab.hiddenWindowNumbers.version"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
+    // MARK: - 菜单栏
+
+    private func buildMenu() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+
+        let intercept = NSMenuItem(title: "替换系统 ⌘Tab 切换器", action: #selector(toggleIntercept(_:)), keyEquivalent: "")
+        let login = NSMenuItem(title: "登录时自动启动", action: #selector(toggleLogin(_:)), keyEquivalent: "")
+        let perm = NSMenuItem(title: "权限设置…", action: #selector(showPermissions(_:)), keyEquivalent: "")
+        let mem = NSMenuItem(title: "内存占用：-- MB", action: nil, keyEquivalent: "")
+        mem.isEnabled = false
+        let size = NSMenuItem(), sizeView = PanelSizeView()
+        sizeView.onChange = { [weak self] in self?.resizePanel(to: $0) ?? false }
+        size.view = sizeView
+        let quit = NSMenuItem(title: "退出 LightTab", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        for item in [intercept, login, perm, NSMenuItem.separator(), size, NSMenuItem.separator(), mem, NSMenuItem.separator(), quit] {
+            menu.addItem(item)
+        }
+        menu.delegate = self
+        interceptItem = intercept
+        loginItem = login
+        memoryItem = mem
+        self.sizeView = sizeView
+
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "LightTab")
+        image?.isTemplate = true
+        statusItem.button?.image = image
+        statusItem.menu = menu
+        self.statusItem = statusItem
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        isMenuOpen = true
+        // 短横 = 开关开着，但还缺权限、没有真正生效
+        interceptItem?.state = tap.installed ? .on : (interceptEnabled ? .mixed : .off)
+        loginItem?.state = LoginItem.isEnabled ? .on : .off
+        memoryItem?.title = String(format: "内存占用：%.0f MB", MemoryFootprint.currentMB())
+        sizeView?.show(panelScale)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        isMenuOpen = false
+        switcher.endPreview()
+    }
+
+    /// 拖动滑块时，把面板按新的大小摆在屏幕中间给用户看，菜单关掉才收起
+    private func resizePanel(to scale: CGFloat) -> Bool {
+        panelScale = scale
+        switcher.scale = scale
+        switcher.preview(avoiding: sizeView?.menuFrame) { [weak self] in
+            guard let self else { return }
+            self.sizeView?.show(self.panelScale, fillsScreen: self.switcher.fillsScreen)
+        }
+        return switcher.fillsScreen
+    }
+
+    @objc private func toggleIntercept(_ sender: NSMenuItem) {
+        interceptEnabled.toggle()
+        if !syncTap() && interceptEnabled { showOnboarding(closesWhenReady: true) }
+    }
+
+    @objc private func toggleLogin(_ sender: NSMenuItem) {
+        LoginItem.setEnabled(!LoginItem.isEnabled)
+    }
+
+    @objc private func showPermissions(_ sender: NSMenuItem) { showOnboarding(closesWhenReady: false) }
+
+    private func showOnboarding(closesWhenReady: Bool) {
+        onboarding.show(closesWhenReady: closesWhenReady)
+    }
+
+    #if DEBUG
+    // MARK: - 调试
+
+    /// LightTab --show 直接弹出面板看样式；--stress N 反复呼出/收起 N 次查内存累积
+    private func runDebugFlags() {
+        let arguments = CommandLine.arguments
+        if arguments.contains("--show") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.switcher.showForDebug()
+            }
+        }
+        if let index = arguments.firstIndex(of: "--stress"), let rounds = arguments[safe: index + 1].flatMap({ Int($0) }) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.runStress(rounds: rounds)
+            }
+        }
+    }
+
+    /// 压测：反复呼出/收起切换面板，验证无内存累积
+    private func runStress(rounds: Int) {
+        if rounds % 10 == 0 {
+            print(String(format: "rounds=%d footprint=%.1fMB", rounds, MemoryFootprint.currentMB()))
+        }
+        guard rounds > 0 else {
+            print(String(format: "stress done, footprint=%.1fMB", MemoryFootprint.currentMB()))
+            exit(0)
+        }
+        switcher.showForDebug()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            self?.switcher.dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                self?.runStress(rounds: rounds - 1)
+            }
+        }
+    }
+    #endif
+}
+
+#if TESTING
+// 回归测试的观察口（见 Tests/），不会编译进正式版
+extension AppDelegate {
+    func testToggleIntercept() { toggleIntercept(NSMenuItem()) }
+    func testFireWatchdog() { watchdog?.fire() }
+    var testMenu: NSMenu? { statusItem?.menu }
+    func testBuildMenu() -> NSMenu? {
+        buildMenu()
+        return testMenu
+    }
+    var testSizeView: PanelSizeView? { sizeView }
+    var testSwitcher: SwitcherController { switcher }
+    func testOpenPermissions() -> NSWindow? {
+        showPermissions(NSMenuItem())
+        return onboarding.window
+    }
+}
+#endif

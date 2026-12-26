@@ -1,0 +1,34 @@
+LightTab 1.6.2
+Apple silicon · macOS 13 or later · Simplified Chinese interface
+
+Install
+    Drag LightTab.app to Applications and open it there.
+    For an upgrade, quit the running copy first, then replace it.
+
+First launch
+    This build has no Apple notarization. If macOS cannot verify the
+    developer, check the download source and SHA-256 first. If you trust
+    this copy, try opening LightTab, then go to System Settings →
+    Privacy & Security → Open Anyway for LightTab. Confirm when prompted.
+    If macOS reports damage or malware, stop and check the download.
+
+Permissions
+    In Privacy & Security, enable Accessibility for LightTab.
+    Enable Input Monitoring only if the setup window asks for it.
+    If an update stops responding to ⌘Tab, quit LightTab, review these
+    permissions and reopen it. A new signature may require a new grant.
+
+Switch
+    Tap ⌘Tab to jump back. Hold ⌘ and press Tab to see the list.
+    Shift-Tab moves back. Release ⌘ to switch or press Esc to cancel.
+    Diagonal arrows mark full-screen windows. An orange dot means
+    the target has no visible window in the current view.
+    With the panel visible, ⌘Q quits and ⌘H hides the entire selected app.
+
+Settings and removal
+    Click the menu bar icon or open LightTab again to show its menu.
+    面板大小 adjusts the panel size. 权限设置 opens permission setup.
+    To uninstall, turn off 登录时自动启动, select 退出 LightTab, revoke
+    its permissions and move LightTab.app to the Trash.
+
+The app bundle includes LICENSE and PRIVACY.md in Contents/Resources.

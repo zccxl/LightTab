@@ -1,0 +1,38 @@
+# SwiftPM, Xcode and macOS
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+._*
+
+# Local bundles, release assets and generated icon sources
+/dist/
+/Resources/AppIcon.iconset/
+*.app/
+*.dSYM/
+*.dmg
+*.pkg
+*.xcarchive/
+*.zip
+*.tgz
+*.tar.gz
+*.log
+*.bak
+*.backup
+
+# Local signing, credentials and environment
+.env
+.env.*
+.lighttab-signing/
+*.cer
+*.crt
+*.p12
+*.p8
+*.pfx
+*.pem
+*.key
+*.keychain*
+*.provisionprofile
+*.mobileprovision
