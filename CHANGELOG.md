@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.6.2 · Build 10 · Unreleased
+## 1.6.2 · Build 10
+
+First open-source release under the [MIT license](LICENSE).
 
 - Release builds exclude diagnostic commands and switcher debug logging.
   The packaging script removes compiler debug paths and checks the result.

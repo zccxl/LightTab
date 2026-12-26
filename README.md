@@ -1,6 +1,6 @@
 # LightTab
 
-[简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Download for Mac](https://github.com/zccxl/LightTab/releases/latest) · [简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 Use **⌘Tab** to switch between apps and individual full-screen windows on macOS. LightTab groups an app’s regular windows into one entry and gives each full-screen window its own.
 
@@ -14,7 +14,7 @@ The interface is currently in Simplified Chinese. The English instructions below
 
 ## Install
 
-1. In this repository’s **Releases** section, download the DMG and `SHA256SUMS.txt` from the same version. To check the download, open Terminal in the folder containing both files and run `shasum -a 256 -c SHA256SUMS.txt`. Continue if the file name matches and the result is `OK`.
+1. Open the [latest release](https://github.com/zccxl/LightTab/releases/latest). Under **Assets**, download the `.dmg` and `SHA256SUMS.txt`. In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` in the folder containing both files. Check that the DMG filename matches and the result is `OK`.
 2. Open the DMG, drag **LightTab** into **Applications**, then launch it from there.
 3. This build is self-signed and has no Apple notarization. If macOS cannot verify the developer and you trust the download, try opening the app once, then choose **System Settings → Privacy & Security → Open Anyway** for LightTab. Confirm the prompt. If macOS reports malware or damage, stop and check the download. [Apple’s guide](https://support.apple.com/en-us/102445)
 4. Enable **Accessibility** for LightTab in **Privacy & Security**. It uses this access to handle ⌘Tab and raise windows. Enable **Input Monitoring** only if the setup window requests it. [How LightTab handles input](PRIVACY.md)

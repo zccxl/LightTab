@@ -1,6 +1,6 @@
 # LightTab
 
-[English](README.md) · [隐私说明](PRIVACY.md#简体中文) · [更新记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
+[下载 Mac 版](https://github.com/zccxl/LightTab/releases/latest) · [English](README.md) · [隐私说明](PRIVACY.md#简体中文) · [更新记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
 
 用 **⌘Tab** 在 Mac 上切换应用和全屏窗口。同一应用的普通窗口合并为一格，每个全屏窗口单独一格。
 
@@ -12,7 +12,7 @@
 
 ## 安装
 
-1. 从本仓库的 **Releases** 下载同一版本的 DMG 和 `SHA256SUMS.txt`。要核对文件，请在两个文件所在目录打开终端，执行 `shasum -a 256 -c SHA256SUMS.txt`，确认文件名正确且结果为 `OK`。
+1. 打开[最新版本](https://github.com/zccxl/LightTab/releases/latest)，在 **Assets** 下下载 `.dmg` 安装包和 `SHA256SUMS.txt`。在两个文件所在目录打开终端，执行 `shasum -a 256 -c SHA256SUMS.txt`，确认安装包文件名正确且结果为 `OK`。
 2. 打开 DMG，把 **LightTab** 拖入 **Applications** 文件夹，再从「应用程序」打开。
 3. 这个版本采用自签名，未经 Apple 公证。如果系统提示无法验证开发者，确认信任下载来源后，先尝试打开一次，再到「系统设置 → 隐私与安全性」找到 LightTab，点击「仍要打开」并确认。若系统报告文件损坏或恶意软件，请停止并检查下载。[Apple 操作说明](https://support.apple.com/zh-cn/102445)
 4. 在「隐私与安全性 → 辅助功能」中打开 LightTab，用于接管 ⌘Tab、置前窗口和还原最小化的窗口。只有引导窗口提示时才需打开「输入监控」。[查看权限用途和本地数据](PRIVACY.md#简体中文)
