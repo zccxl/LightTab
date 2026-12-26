@@ -2,11 +2,13 @@
 
 [Website](https://zccxl.github.io/LightTab/en/) · [Download for Mac](https://github.com/zccxl/LightTab/releases/latest) · [简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-Use **⌘Tab** to switch between apps and individual full-screen windows on macOS. LightTab groups an app’s regular windows into one entry and gives each full-screen window its own.
+LightTab is a free, open-source **macOS window switcher**. Press **Command-Tab (⌘Tab)** to switch apps or jump directly to a full-screen window on another Space. Regular windows stay grouped by app.
 
 ![LightTab moving the selection between Chrome’s first and second full-screen windows and its regular windows](docs/images/switching.gif)
 
-In this example, Chrome has one group of regular windows and two full-screen windows. The arrows mark full screen. An orange dot means the target is out of view, including windows on another Space, minimized windows and hidden apps.
+With two full-screen Chrome windows and one regular window, the app switcher shows three Chrome icons. Choose **Full Screen 2** to go straight to the second window. An orange dot marks a target on another Space, a minimized window or a hidden app.
+
+[Try the full-screen window demo](https://zccxl.github.io/LightTab/en/guides/full-screen-windows/) · [Switch across Spaces](https://zccxl.github.io/LightTab/en/guides/spaces/) · [Install and grant permissions](https://zccxl.github.io/LightTab/en/guides/install/)
 
 **Apple silicon · macOS 13 or later · Swift and AppKit**
 

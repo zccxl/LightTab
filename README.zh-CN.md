@@ -2,11 +2,13 @@
 
 [官网](https://zccxl.github.io/LightTab/) · [下载 Mac 版](https://github.com/zccxl/LightTab/releases/latest) · [English](README.md) · [隐私说明](PRIVACY.md#简体中文) · [更新记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
 
-用 **⌘Tab** 在 Mac 上切换应用和全屏窗口。同一应用的普通窗口合并为一格，每个全屏窗口单独一格。
+LightTab 是一款免费开源的 **Mac 窗口切换器**。用 **Command-Tab（⌘Tab）** 切换应用，也能直接跳到其他桌面上的全屏窗口。同一应用的普通窗口合并为一格，每个全屏窗口单独一格。
 
 ![在 Chrome 的两个全屏窗口和普通窗口之间移动选择框](docs/images/switching.gif)
 
-图中 Chrome 有一组普通窗口和两个全屏窗口。右上角双箭头表示全屏，右下角橙点表示当前桌面看不到这个目标。它可能在其他桌面，或已最小化、已隐藏。
+图中 Chrome 开了两个全屏窗口和一个普通窗口。按住 ⌘，用 Tab 选中「全屏 2」，松手就能直达第二个全屏窗口。右下角的橙点表示目标在其他桌面，或已最小化、已隐藏。
+
+[试用全屏窗口切换演示](https://zccxl.github.io/LightTab/guides/full-screen-windows/) · [跨桌面切换窗口](https://zccxl.github.io/LightTab/guides/spaces/) · [安装与首次授权](https://zccxl.github.io/LightTab/guides/install/)
 
 **适用于 Apple 芯片的 Mac，系统要求 macOS 13 或更高版本。** 使用 Swift 和 AppKit 编写。1.7.0 起支持简体中文和英文，默认跟随系统。在菜单的「语言」（Language）中选择后立即生效。
 
