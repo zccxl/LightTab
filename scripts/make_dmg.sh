@@ -9,7 +9,7 @@ mkdir "$IMAGE_ROOT"
 cp -R "$APP_DIR" "$IMAGE_ROOT/"
 ln -s /Applications "$IMAGE_ROOT/Applications"
 cp -X docs/Install.txt "$IMAGE_ROOT/Install.txt"
-cp -X docs/使用说明.txt "$IMAGE_ROOT/使用说明.txt"
+cp -X docs/Install.zh-CN.txt "$IMAGE_ROOT/使用说明.txt"
 
 DMG="LightTab-${VERSION}.dmg"
 hdiutil create -volname LightTab -srcfolder "$IMAGE_ROOT" -format UDZO "$WORK_DIR/$DMG" >/dev/null
