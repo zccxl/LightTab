@@ -32,4 +32,4 @@ jobs:
           shasum -a 256 -c SHA256SUMS.txt
           codesign --verify --strict LightTab.app
           plutil -lint LightTab.app/Contents/Info.plist
-          lipo -verify_arch arm64 LightTab.app/Contents/MacOS/LightTab
+          lipo LightTab.app/Contents/MacOS/LightTab -verify_arch arm64
