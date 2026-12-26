@@ -8,14 +8,17 @@ import ApplicationServices
 setvbuf(stdout, nil, _IONBF, 0)
 if CommandLine.arguments.dropFirst().first == "logic" {
     testWindowRules()
+    MainActor.assumeIsolated { testUpdates() }
     finish()
 }
 NSApplication.shared.setActivationPolicy(.accessory)
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5) // 与正式版的 main.swift 一致
 
 let groups: [String: () -> Void] = [
-    "switching": testSwitching, "actions": testActions, "detection": testDetection, "app": testApp, "size": testSize,
-    "memory": testMemory, "hang": testHang, "jump": testJump, "spaces": testSpaces, "live": testLive, "shots": takeScreenshots,
+    "switching": testSwitching, "actions": testActions, "detection": testDetection, "size": testSize,
+    "memory": testMemory, "hang": testHang, "jump": testJump, "spaces": testSpaces, "live": testLive,
+    "app": { MainActor.assumeIsolated { testApp() } },
+    "shots": { MainActor.assumeIsolated { takeScreenshots() } },
 ]
 guard let name = CommandLine.arguments.dropFirst().first, let run = groups[name] else {
     print("用法：lighttab-tests <logic|\(groups.keys.sorted().joined(separator: "|"))>")

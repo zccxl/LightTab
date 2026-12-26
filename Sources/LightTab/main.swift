@@ -29,7 +29,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--jump"),
 }
 #endif
 
-let appDelegate = AppDelegate()
+let appDelegate = MainActor.assumeIsolated { AppDelegate() }
 NSApplication.shared.delegate = appDelegate
 NSApplication.shared.setActivationPolicy(.accessory)
 NSApplication.shared.run()

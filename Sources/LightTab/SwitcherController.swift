@@ -516,7 +516,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
                 continue
             }
             let view = TileView(name: entry.displayName, icon: entry.app.icon, size: tile,
-                                showsDot: entry.onscreenCount == 0, isFullScreen: entry.fullScreenLabel != nil)
+                                showsDot: entry.onscreenCount == 0, isFullScreen: entry.fullScreenIndex != nil)
             view.setFrameOrigin(origin)
             if quitting.contains(entry.app.processIdentifier) { view.alphaValue = Metrics.quittingAlpha }
             view.onHover = { [weak self] in self?.hover(i) }
@@ -540,7 +540,9 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
             return
         }
         nameLabel.isHidden = false
-        nameLabel.stringValue = entries[safe: i]?.displayName ?? ""
+        let entry = entries[safe: i]
+        nameLabel.lineBreakMode = entry?.fullScreenIndex == nil ? .byTruncatingTail : .byTruncatingMiddle
+        nameLabel.stringValue = entry?.displayName ?? ""
         nameLabel.sizeToFit()
         let inset = Metrics.nameInset * nameScale, size = nameLabel.frame.size
         let width = min(size.width.rounded(.up), host.bounds.width - inset * 2)

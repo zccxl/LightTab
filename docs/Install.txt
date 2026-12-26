@@ -1,5 +1,5 @@
-LightTab 1.6.2
-Apple silicon · macOS 13 or later · Simplified Chinese interface
+LightTab 1.7.0
+Apple silicon · macOS 13 or later · English and Simplified Chinese
 
 Install
     Drag LightTab.app to Applications and open it there.
@@ -27,8 +27,12 @@ Switch
 
 Settings and removal
     Click the menu bar icon or open LightTab again to show its menu.
-    面板大小 adjusts the panel size. 权限设置 opens permission setup.
-    To uninstall, turn off 登录时自动启动, select 退出 LightTab, revoke
+    Language (语言) switches between English, Simplified Chinese and
+    the system default. Panel Size adjusts the switcher.
+    Check for Updates… reads the latest stable release on GitHub.
+    Check Automatically is off by default. If enabled it checks at most
+    once a day. Download and install updates manually.
+    To uninstall, turn off Open at Login, select Quit LightTab, revoke
     its permissions and move LightTab.app to the Trash.
 
 The app bundle includes LICENSE and PRIVACY.md in Contents/Resources.

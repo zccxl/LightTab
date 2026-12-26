@@ -47,13 +47,11 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private static let width: CGFloat = 480
     private static let margin: CGFloat = 22
 
-    private let heading = NSTextField(labelWithString: "")
-    private let accessibilityRow = PermissionRow(
-        title: "辅助功能", detail: "接管 ⌘Tab，跳到其他桌面的窗口，还原最小化的窗口")
-    private let listenRow = PermissionRow(
-        title: "输入监控", detail: "让 LightTab 收到 ⌘Tab 按键")
+    private let heading = NSTextField(wrappingLabelWithString: "")
+    private let accessibilityRow = PermissionRow()
+    private let listenRow = PermissionRow()
     private let hint = NSTextField(wrappingLabelWithString: "")
-    private let doneButton = NSButton(title: "稍后再说", target: nil, action: nil)
+    private let doneButton = NSButton(title: "", target: nil, action: nil)
     private let stack = NSStackView()
     private var timer: Timer?
     private var closesWhenReady = false
@@ -62,16 +60,22 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     init() {
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 200),
                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        win.title = "LightTab 权限设置"
         win.isReleasedWhenClosed = false
         super.init(window: win)
         win.delegate = self
         buildContent()
-        refresh()
+        localize()
         win.center()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    func localize() {
+        window?.title = L10n.text("permissions.title")
+        accessibilityRow.localize(title: "permissions.accessibility", detail: "permissions.accessibilityDetail")
+        listenRow.localize(title: "permissions.monitoring", detail: "permissions.monitoringDetail")
+        refresh()
+    }
 
     private func buildContent() {
         guard let content = window?.contentView else { return }
@@ -105,6 +109,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
             stack.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.margin),
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.margin),
             stack.widthAnchor.constraint(equalToConstant: inner),
+            heading.widthAnchor.constraint(equalToConstant: inner),
             accessibilityRow.widthAnchor.constraint(equalToConstant: inner),
             listenRow.widthAnchor.constraint(equalToConstant: inner),
             hint.widthAnchor.constraint(equalToConstant: inner),
@@ -139,17 +144,17 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         listenRow.isHidden = !blocked // 正常只需要辅助功能，装不上拦截时才提示这一项
 
         if !trusted {
-            heading.stringValue = "打开「辅助功能」权限，LightTab 才能接管 ⌘Tab"
+            heading.stringValue = L10n.text("permissions.enable")
         } else if blocked {
-            heading.stringValue = listening ? "权限已打开，退出 LightTab 再重新打开后生效" : "还差一步，请再打开「输入监控」"
+            heading.stringValue = L10n.text(listening ? "permissions.restart" : "permissions.listen")
         } else if status == .turnedOff {
-            heading.stringValue = "权限已就绪，但菜单里的「替换系统 ⌘Tab 切换器」是关着的"
+            heading.stringValue = L10n.text("permissions.disabled")
         } else {
-            heading.stringValue = "已就绪，按 ⌘Tab 试试"
+            heading.stringValue = L10n.text("permissions.ready")
         }
-        hint.stringValue = "LightTab 不会联网，权限只在这台 Mac 上使用。"
-            + (trusted ? "" : "\n系统设置里已经打开、这里仍显示未授权时，把那个开关关掉再打开一次。")
-        doneButton.title = trusted && !blocked ? "完成" : "稍后再说"
+        hint.stringValue = L10n.text("permissions.privacy")
+            + (trusted ? "" : "\n" + L10n.text("permissions.retry"))
+        doneButton.title = L10n.text(trusted && !blocked ? "permissions.done" : "permissions.later")
         window?.setContentSize(NSSize(width: Self.width, height: stack.fittingSize.height + Self.margin * 2))
 
         if !trusted || status != .active {
@@ -196,21 +201,29 @@ private final class PermissionRow: NSStackView {
     }
 
     private let dot = NSView()
-    private let grantedLabel = NSTextField(labelWithString: "已授权")
-    private let button = NSButton(title: "打开系统设置", target: nil, action: nil)
+    private let grantedLabel = NSTextField(labelWithString: "")
+    private let button = NSButton(title: "", target: nil, action: nil)
+    private let titleField = NSTextField(labelWithString: "")
+    private let detailField = NSTextField(wrappingLabelWithString: "")
 
-    init(title: String, detail: String) {
+    func localize(title: String, detail: String) {
+        titleField.stringValue = L10n.text(title)
+        detailField.stringValue = L10n.text(detail)
+        grantedLabel.stringValue = L10n.text("permissions.granted")
+        button.title = L10n.text("permissions.open")
+    }
+
+    init() {
         super.init(frame: .zero)
         dot.wantsLayer = true
         dot.layer?.cornerRadius = 5
         NSLayoutConstraint.activate([dot.widthAnchor.constraint(equalToConstant: 10),
                                      dot.heightAnchor.constraint(equalToConstant: 10)])
 
-        let titleField = NSTextField(labelWithString: title)
         titleField.font = .systemFont(ofSize: 13, weight: .semibold)
-        let detailField = NSTextField(labelWithString: detail)
         detailField.font = .systemFont(ofSize: 11)
         detailField.textColor = .secondaryLabelColor
+        detailField.preferredMaxLayoutWidth = 265
         let text = NSStackView(views: [titleField, detailField])
         text.orientation = .vertical
         text.alignment = .leading

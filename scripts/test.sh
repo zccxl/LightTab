@@ -37,6 +37,7 @@ trap 'exit 130' INT TERM
 
 echo "编译测试……"
 mkdir -p "$OUT/logs"
+cp -R Sources/LightTab/Localization/*.lproj "$OUT/" || exit 1
 SOURCES=()
 while IFS= read -r file; do SOURCES+=("$file"); done < <(find Sources/LightTab -name '*.swift' ! -name main.swift)
 TARGET="$(uname -m)-apple-macosx13.0" # 与 Package.swift 一致，否则控件的样式和正式版不同

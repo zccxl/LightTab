@@ -2,6 +2,7 @@ import AppKit
 import notify
 import ServiceManagement
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let interceptKey = "LightTab.interceptEnabled"
     private static let scaleKey = "LightTab.panelScale"
@@ -15,8 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var memoryItem: NSMenuItem?
     private var sizeView: PanelSizeView?
     private var isMenuOpen = false
+    private let updates: UpdateController
+    private var updateWindow: UpdateWindow?
+    private let checkItem = NSMenuItem(title: "", action: #selector(checkUpdates), keyEquivalent: "")
+    private let automaticItem = NSMenuItem(title: "", action: #selector(toggleAutomatic), keyEquivalent: "")
+    private let availableItem = NSMenuItem(title: "", action: #selector(showUpdate), keyEquivalent: "")
     // 懒创建：不弹权限引导就永远不构建这套窗口和约束
-    private lazy var onboarding: OnboardingWindowController = {
+    private var onboarding: OnboardingWindowController?
+    private func makeOnboarding() -> OnboardingWindowController {
         let controller = OnboardingWindowController()
         controller.checkInterception = { [weak self] in
             guard let self else { return .blocked }
@@ -24,12 +31,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return self.interceptEnabled ? .blocked : .turnedOff
         }
         return controller
-    }()
+    }
     private var watchdog: Timer?
     private var tccToken: Int32 = -1
     /// 拦截是在有「辅助功能」授权时装上的；之后授权没了，就是运行中被撤销
     private var tapReliesOnAccessibility = false
     private var triedWithoutAccessibility = false
+
+    init(updates: UpdateController? = nil) {
+        self.updates = updates ?? UpdateController()
+        super.init()
+    }
 
     /// 用户要不要用 LightTab 替换系统切换器（菜单里的开关），重启后保持
     private var interceptEnabled: Bool {
@@ -53,6 +65,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switcher.scale = panelScale
         removeLegacyData()
         buildMenu()
+        updates.onChange = { [weak self] in self?.refreshUpdateMenu() }
+        updates.present = { [weak self] state in
+            // Only an explicit click brings the window forward. The user may have
+            // switched apps while the network request was in flight.
+            self?.presentUpdate(state, activate: state == .checking)
+        }
+        updates.start()
         #if DEBUG
         runDebugFlags()
         #endif
@@ -61,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if interceptEnabled && !(tap.installed && Permissions.axOK) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
                 guard let self, self.interceptEnabled, !(self.tap.installed && Permissions.axOK),
-                      self.onboarding.window?.isVisible != true else { return }
+                      self.onboarding?.window?.isVisible != true else { return }
                 self.showOnboarding(closesWhenReady: true)
             }
         }
@@ -73,7 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         // 自愈：tap 被系统禁用就重新启用（纯本地调用），漏掉广播时也能补上
-        let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.syncTap() }
+        let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { _ = self?.syncTap() }
+        }
         RunLoop.main.add(t, forMode: .common)
         watchdog = t
     }
@@ -82,7 +103,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // 菜单关掉之前不会返回，所以放到这次系统事件处理完之后。不能放进主队列：
         // 那样菜单开着时主队列一直被占住，⌘Tab 的面板就弹不出来了
-        RunLoop.main.perform(inModes: [.common]) { [weak self] in self?.popUpMenu() }
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated { self?.popUpMenu() }
+        }
         return false
     }
 
@@ -93,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        updates.stop()
         watchdog?.invalidate()
         notify_cancel(tccToken)
         tap.uninstall()
@@ -131,20 +155,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - 菜单栏
 
     private func buildMenu() {
-        let menu = NSMenu()
+        let menu = statusItem?.menu ?? NSMenu()
+        menu.removeAllItems()
         menu.autoenablesItems = false
 
-        let intercept = NSMenuItem(title: "替换系统 ⌘Tab 切换器", action: #selector(toggleIntercept(_:)), keyEquivalent: "")
-        let login = NSMenuItem(title: "登录时自动启动", action: #selector(toggleLogin(_:)), keyEquivalent: "")
-        let perm = NSMenuItem(title: "权限设置…", action: #selector(showPermissions(_:)), keyEquivalent: "")
-        let mem = NSMenuItem(title: "内存占用：-- MB", action: nil, keyEquivalent: "")
+        let intercept = NSMenuItem(title: L10n.text("menu.replace"), action: #selector(toggleIntercept(_:)), keyEquivalent: "")
+        let login = NSMenuItem(title: L10n.text("menu.login"), action: #selector(toggleLogin(_:)), keyEquivalent: "")
+        let perm = NSMenuItem(title: L10n.text("menu.permissions"), action: #selector(showPermissions(_:)), keyEquivalent: "")
+        let mem = NSMenuItem(title: L10n.text("menu.memory", "--"), action: nil, keyEquivalent: "")
         mem.isEnabled = false
         let size = NSMenuItem(), sizeView = PanelSizeView()
         sizeView.onChange = { [weak self] in self?.resizePanel(to: $0) ?? false }
         size.view = sizeView
-        let quit = NSMenuItem(title: "退出 LightTab", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L10n.text("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        automaticItem.title = L10n.text("update.auto")
+        automaticItem.toolTip = L10n.text("update.autoHelp")
 
-        for item in [intercept, login, perm, NSMenuItem.separator(), size, NSMenuItem.separator(), mem, NSMenuItem.separator(), quit] {
+        for item in [intercept, login, perm, languageMenu(), NSMenuItem.separator(), size,
+                     NSMenuItem.separator(), availableItem, checkItem, automaticItem,
+                     NSMenuItem.separator(), mem, quit] {
+            if item.action != nil && item !== quit { item.target = self }
             menu.addItem(item)
         }
         menu.delegate = self
@@ -153,20 +183,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         memoryItem = mem
         self.sizeView = sizeView
 
-        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "LightTab")
-        image?.isTemplate = true
-        statusItem.button?.image = image
-        statusItem.menu = menu
-        self.statusItem = statusItem
+        if statusItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "LightTab")
+            image?.isTemplate = true
+            item.button?.image = image
+            item.button?.imagePosition = .imageLeft
+            item.menu = menu
+            statusItem = item
+        }
+        refreshUpdateMenu()
+    }
+
+    private func languageMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: L10n.text("menu.language"), action: nil, keyEquivalent: "")
+        let languages = NSMenu()
+        for language in Language.allCases {
+            let option = languages.addItem(withTitle: language.title, action: #selector(changeLanguage(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = language.rawValue
+            option.state = language == Language.selection ? .on : .off
+        }
+        item.submenu = languages
+        return item
+    }
+
+    @objc private func changeLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let language = Language(rawValue: raw),
+              language != Language.selection else { return }
+        Language.selection = language
+        buildMenu()
+        onboarding?.localize()
+        if updateWindow?.window?.isVisible == true { updateWindow?.render() }
+    }
+
+    private func refreshUpdateMenu() {
+        let version = updates.available?.version
+        automaticItem.state = updates.automatic ? .on : .off
+        checkItem.title = L10n.text(updates.checking ? "update.checking" : "update.check")
+        availableItem.isHidden = version == nil
+        if let version { availableItem.title = L10n.text("update.menuAvailable", version) }
+        statusItem?.button?.title = version == nil ? "" : "•"
+        statusItem?.button?.toolTip = version == nil ? "LightTab" : availableItem.title
+    }
+
+    @objc private func toggleAutomatic() { updates.automatic.toggle() }
+    @objc private func checkUpdates() { updates.checkNow() }
+    @objc private func showUpdate() {
+        if updates.checking {
+            updates.checkNow()
+        } else if let release = updates.available {
+            presentUpdate(.available(release), activate: true)
+        }
+    }
+
+    private func presentUpdate(_ state: UpdateController.Presentation, activate: Bool) {
+        if updateWindow == nil { updateWindow = UpdateWindow(updates: updates) }
+        updateWindow?.show(state, activate: activate)
     }
 
     func menuWillOpen(_ menu: NSMenu) {
         isMenuOpen = true
+        refreshUpdateMenu()
         // 短横 = 开关开着，但还缺权限、没有真正生效
         interceptItem?.state = tap.installed ? .on : (interceptEnabled ? .mixed : .off)
         loginItem?.state = LoginItem.isEnabled ? .on : .off
-        memoryItem?.title = String(format: "内存占用：%.0f MB", MemoryFootprint.currentMB())
+        memoryItem?.title = L10n.text("menu.memory", String(format: "%.0f", MemoryFootprint.currentMB()))
         sizeView?.show(panelScale)
     }
 
@@ -198,7 +280,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showPermissions(_ sender: NSMenuItem) { showOnboarding(closesWhenReady: false) }
 
     private func showOnboarding(closesWhenReady: Bool) {
-        onboarding.show(closesWhenReady: closesWhenReady)
+        if onboarding == nil { onboarding = makeOnboarding() }
+        onboarding?.show(closesWhenReady: closesWhenReady)
     }
 
     #if DEBUG
@@ -253,7 +336,7 @@ extension AppDelegate {
     var testSwitcher: SwitcherController { switcher }
     func testOpenPermissions() -> NSWindow? {
         showPermissions(NSMenuItem())
-        return onboarding.window
+        return onboarding?.window
     }
 }
 #endif

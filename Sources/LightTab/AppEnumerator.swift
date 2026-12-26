@@ -20,13 +20,15 @@ struct AppEntry {
     var onscreenCount: Int
     /// 有多个可切换目标时，必须精确定位窗口。普通应用仍走原来的 Dock 跳转。
     var targetWindow: Int?
-    var fullScreenLabel: String?
+    /// Zero denotes a single full-screen window. Multiple windows are numbered from one.
+    var fullScreenIndex: Int?
     var frontRank = Int.max
 
     var displayName: String {
         let name = app.localizedName ?? "?"
-        if let fullScreenLabel { return "\(name) · \(fullScreenLabel)" }
-        return name
+        guard let fullScreenIndex else { return name }
+        let label = L10n.text("window.full")
+        return fullScreenIndex == 0 ? "\(name) · \(label)" : "\(name) · \(label) \(fullScreenIndex)"
     }
 
     struct ID: Hashable {
@@ -35,7 +37,7 @@ struct AppEntry {
     }
 
     var id: ID {
-        ID(pid: app.processIdentifier, fullScreenWindow: fullScreenLabel == nil ? nil : targetWindow)
+        ID(pid: app.processIdentifier, fullScreenWindow: fullScreenIndex == nil ? nil : targetWindow)
     }
 }
 
@@ -186,9 +188,8 @@ enum AppEnumerator {
                                             frontRank: top.onscreen ? ranks[top.number] ?? Int.max : Int.max))
                 }
                 for (i, window) in separated.enumerated() {
-                    let label = separated.count == 1 ? "全屏" : "全屏 \(i + 1)"
                     entries.append(AppEntry(app: app, windowCount: 1, onscreenCount: window.onscreen ? 1 : 0,
-                                            targetWindow: window.number, fullScreenLabel: label,
+                                            targetWindow: window.number, fullScreenIndex: separated.count == 1 ? 0 : i + 1,
                                             frontRank: window.onscreen ? ranks[window.number] ?? Int.max : Int.max))
                 }
             }

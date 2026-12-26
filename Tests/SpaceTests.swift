@@ -20,7 +20,7 @@ func testSpaces() {
     }
     func jump(to app: DummyApp) {
         bench.open()
-        bench.select(app, suffix: app === full ? " · 全屏" : "")
+        bench.select(app, suffix: app === full ? " · " + L10n.text("window.full") : "")
         bench.releaseCommand()
     }
 
@@ -28,7 +28,7 @@ func testSpaces() {
     check("从全屏桌面跳回普通桌面", arrived(desk, home), "\(home) → \(currentSpaces())")
     spin(0.5)
     bench.open()
-    check("全屏在别的桌面上的应用：仍然列出，带橙点", bench.switcher.testDots == [full.name + " · 全屏"], bench.state)
+    check("全屏在别的桌面上的应用：仍然列出，带橙点", bench.switcher.testDots == [full.name + " · " + L10n.text("window.full")], bench.state)
     bench.cancel()
     jump(to: full)
     check("跳到它所在的全屏桌面", arrived(full, away), "\(away) → \(currentSpaces())")
@@ -114,7 +114,7 @@ private func testMixedSpaces() {
     }
     bench.open()
     check("同一应用的普通与全屏窗口分别列出，只有全屏带橙点",
-          bench.names.contains(app.name) && bench.names.count == 3 && bench.switcher.testDots == [app.name + " · 全屏"], bench.state)
+          bench.names.contains(app.name) && bench.names.count == 3 && bench.switcher.testDots == [app.name + " · " + L10n.text("window.full")], bench.state)
     bench.cancel()
     check("选中全屏窗口后，键盘焦点落在对应窗口", jump(to: full))
     check("选中普通窗口后，键盘焦点回到普通窗口", jump(to: ordinary))

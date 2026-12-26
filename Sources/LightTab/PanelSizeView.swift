@@ -6,14 +6,14 @@ final class PanelSizeView: NSView {
     var onChange: ((CGFloat) -> Bool)?
 
     private enum Layout {
-        static let size = NSSize(width: 240, height: 54)
+        static let size = NSSize(width: 260, height: 54)
         /// 与其他菜单项的文字左右对齐
         static let left: CGFloat = 29
         static let right: CGFloat = 16
     }
 
     private let slider: NSSlider
-    private let title = NSTextField(labelWithString: "面板大小")
+    private let title = NSTextField(labelWithString: L10n.text("size.title"))
     private let status = NSTextField(labelWithString: "")
 
     init() {
@@ -32,7 +32,7 @@ final class PanelSizeView: NSView {
         slider.trackFillColor = .controlAccentColor // 菜单不是活跃窗口，默认会画成灰色，像被禁用了
         slider.target = self
         slider.action = #selector(slid)
-        slider.setAccessibilityLabel("面板大小")
+        slider.setAccessibilityLabel(title.stringValue)
         for view in [title, status, slider] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -60,8 +60,8 @@ final class PanelSizeView: NSView {
     func show(_ scale: CGFloat, fillsScreen: Bool = false) {
         slider.doubleValue = scale
         let percent = "\(Int((scale * 100).rounded()))%"
-        status.stringValue = scale == 1 ? "默认" : percent
-        if fillsScreen { status.stringValue += "，屏幕已占满" }
+        let value = scale == 1 ? L10n.text("size.default") : percent
+        status.stringValue = fillsScreen ? L10n.text("size.limit", value) : value
         slider.setAccessibilityValueDescription(status.stringValue)
     }
 

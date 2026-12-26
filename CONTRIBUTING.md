@@ -16,7 +16,7 @@ directly with `swiftc`. SwiftPM is used for the debug commands.
 | --- | --- |
 | `swift build -c debug` | Development executable with diagnostic commands |
 | `./scripts/make_app.sh` | Signed `dist/LightTab.app` |
-| `./scripts/make_dmg.sh` | App, versioned DMG and `dist/SHA256SUMS.txt` |
+| `./scripts/make_dmg.sh` | App, versioned DMG, `dist/SHA256SUMS.txt` and `dist/update.json` |
 | `./scripts/install.sh` | Build, replace the copy in Applications and launch it |
 
 For the app icon, run `swift scripts/make_icon.swift` and then
@@ -40,7 +40,7 @@ If another copy is running elsewhere, quit it first.
 
 | Command | Requirements and effects |
 | --- | --- |
-| `./scripts/test.sh logic` | Window filtering and full-screen grouping using fixed snapshots. Runs without a desktop or Accessibility. |
+| `./scripts/test.sh logic` | Window filtering, full-screen grouping, localized resources and offline update tests. Runs without a desktop or Accessibility. |
 | `./scripts/test.sh` | Interactive Mac and a terminal with Accessibility permission. Launches test apps, briefly installs an event tap and exercises the panel. |
 | `./scripts/test.sh --full` | Also changes focus and Spaces, sends shortcuts and moves the pointer. Run while idle with the intended build installed and running. |
 | `./scripts/test.sh shots` | Also needs Screen Recording. Writes sample screenshots under `.build/regression/shots/`. |
@@ -80,8 +80,11 @@ The debug executable also accepts `--axdiag`, `--jump`, `--show` and
 
 ## Before a release
 
-1. Update the version and build number in `scripts/make_app.sh`, both
-   installation notes in `docs/` and [the changelog](CHANGELOG.md).
+1. Update the version and build number in `scripts/make_app.sh` and the
+   version fallback for unbundled builds in `UpdateController.swift`.
+   Update the installation notes, [privacy notice](PRIVACY.md),
+   [release notes](docs/ReleaseNotes.md) and [changelog](CHANGELOG.md).
+   Separate the English and Chinese release notes with a line containing `---`.
 2. Test a fresh checkout with `./scripts/test.sh logic` and
    `LIGHTTAB_SIGN_IDENTITY=- ./scripts/make_dmg.sh`. Run the interactive
    suite on a Mac with the intended release build.
@@ -91,7 +94,9 @@ The debug executable also accepts `--axdiag`, `--jump`, `--show` and
 4. On a Mac with default security settings, download the image through a
    browser. Check first launch, permission setup, switching and upgrading
    from the previous build. Record any prompts or reauthorization.
-5. Attach the DMG and its matching checksum to the corresponding release.
+5. Use `docs/ReleaseNotes.md` for the release body. Attach the DMG, its
+   matching checksum and `dist/update.json` together. Verify the tag and
+   both languages in the attachment before marking the release Latest.
    Keep build outputs out of Git.
 
 ## 中文开发说明
@@ -99,7 +104,7 @@ The debug executable also accepts `--axdiag`, `--jump`, `--show` and
 欢迎用中文提交问题和改动。请说明系统、版本、显示器、窗口状态和复现步骤，
 提交截图或日志前请隐去私密信息。编译方法见[中文首页](README.zh-CN.md)。
 
-先跑 `./scripts/test.sh logic` 检查窗口筛选和全屏排序。常规测试
+先跑 `./scripts/test.sh logic` 检查窗口筛选、全屏排序、语言资源和更新逻辑。常规测试
 `./scripts/test.sh` 需要终端的辅助功能权限，会启动测试应用并短时接管快捷键。
 `--full` 会切换桌面、发送按键、移动鼠标并测试正在运行的版本，请在空闲时运行。
 `shots` 还需要屏幕录制权限。检查输出中是否有跳过的组。

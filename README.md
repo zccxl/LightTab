@@ -10,7 +10,7 @@ In this example, Chrome has one group of regular windows and two full-screen win
 
 **Apple silicon · macOS 13 or later · Swift and AppKit**
 
-The interface is currently in Simplified Chinese. The English instructions below include the menu labels.
+Starting with 1.7.0, LightTab follows your Mac’s preferred language and supports English and Simplified Chinese. Use **Language** (语言) to switch immediately or return to the system default.
 
 ## Install
 
@@ -35,14 +35,16 @@ Click the menu bar icon or **open LightTab again** to bring up its menu next to 
 
 | Menu label | What it does |
 | --- | --- |
-| 面板大小 | Drag to preview 60%–180%. The slider snaps to the default near 100%. The panel fits on one row and remembers your setting. |
-| 替换系统 ⌘Tab 切换器 | Toggle interception. A dash means the switch is on but interception is unavailable. |
-| 登录时自动启动 | Start at login. |
-| 权限设置… | Review permissions. |
-| 内存占用 | Check current memory use. |
-| 退出 LightTab | Quit and restore system switching. |
+| Panel Size | Drag to preview 60%–180%. The slider snaps to the default near 100%. The panel fits on one row and remembers your setting. |
+| Replace the System ⌘Tab Switcher | Toggle interception. A dash means the switch is on but interception is unavailable. |
+| Open at Login | Start at login. |
+| Permissions… | Review permissions. |
+| Memory Usage | Check current memory use. |
+| Quit LightTab | Quit and restore system switching. |
 
 ## Update or remove
+
+**Check for Updates…** checks the latest stable GitHub release, including a version you previously skipped. **Check Automatically** is off by default. If enabled, it checks at most once every 24 hours. An available update adds a menu entry and a dot next to the menu bar icon. You can read the notes, skip that version, or hide its reminder for 24 hours. [Update privacy](PRIVACY.md#update-checks)
 
 To update, quit LightTab, replace the copy in Applications and reopen it. If the system switcher still appears, check the toggle and permissions. After a signing change, quit LightTab and re-enable its Accessibility entry. If necessary, remove the old entry and add the installed copy again.
 

@@ -1,7 +1,7 @@
 import AppKit
 
 /// 菜单开关、权限变化、权限窗口。会真的装上一小会儿按键拦截，期间 ⌘Tab 由测试进程接管，行为与正式版相同
-func testApp() {
+@MainActor func testApp() {
     let defaults = UserDefaults.standard, interceptKey = "LightTab.interceptEnabled"
     let scaleKey = "LightTab.panelScale"
     let oldMarks = "LightTab.hiddenWindowNumbers", oldLog = "/tmp/lighttab_trace.log"
@@ -10,7 +10,14 @@ func testApp() {
     defaults.set(1.4, forKey: scaleKey)
     if !FileManager.default.fileExists(atPath: oldLog) { FileManager.default.createFile(atPath: oldLog, contents: Data()) }
 
-    let delegate = AppDelegate()
+    let suite = "LightTab.MenuTests.\(UUID().uuidString)"
+    let preferences = UserDefaults(suiteName: suite)!
+    defer { preferences.removePersistentDomain(forName: suite) }
+    let updates = UpdateController(defaults: preferences, installed: "1.7.0") {
+        try await Task.sleep(nanoseconds: 100_000_000)
+        return UpdateRelease(tagName: "v1.8.0", body: "Notes\n---\n说明", draft: false, prerelease: false)
+    }
+    let delegate = AppDelegate(updates: updates)
     NSApp.delegate = delegate
     delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     var intercepting: Bool { HotkeyTap.shared?.installed == true }
@@ -37,7 +44,7 @@ func testApp() {
               switcher.scale == 0.75 && defaults.double(forKey: scaleKey) == 0.75 && size.testStatus.hasPrefix("75%")
                   && switcher.isPreviewing && waitUntil(1) { switcher.testPanel.isVisible }, "\(switcher.scale) \(size.testStatus)")
         size.testDrag(to: 1.03)
-        check("拖到默认大小附近会吸附过去", switcher.scale == 1 && size.testValue == 1 && size.testStatus.hasPrefix("默认"),
+        check("拖到默认大小附近会吸附过去", switcher.scale == 1 && size.testValue == 1 && size.testStatus.hasPrefix(L10n.text("size.default")),
               "\(switcher.scale) \(size.testStatus)")
         close()
         check("关掉菜单：预览收起", !switcher.isPreviewing && !switcher.testPanel.isVisible)
@@ -70,6 +77,9 @@ func testApp() {
 
     let window = delegate.testOpenPermissions()
     window?.alphaValue = 0
+    if let menu = delegate.testMenu {
+        testUpdateMenu(menu, updates: updates, permissions: window)
+    }
     spin(2.6)
     check("从菜单打开的权限窗口不会自己关掉", window?.isVisible == true)
     window?.close()
@@ -100,4 +110,59 @@ func testApp() {
     delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
     check("退出时拆掉拦截", !intercepting)
     defaults.removeObject(forKey: interceptKey)
+}
+
+@MainActor
+private func testUpdateMenu(_ menu: NSMenu, updates: UpdateController, permissions: NSWindow?) {
+    func choose(_ title: String) {
+        guard let index = menu.items.firstIndex(where: { !$0.isHidden && $0.title == title }) else {
+            return check("菜单包含 \(title)", false)
+        }
+        menu.performActionForItem(at: index)
+    }
+    func select(_ language: Language) {
+        guard let submenu = menu.items.first(where: { $0.hasSubmenu })?.submenu,
+              let index = submenu.items.firstIndex(where: { $0.representedObject as? String == language.rawValue }) else {
+            return check("语言菜单包含 \(language.title)", false)
+        }
+        submenu.performActionForItem(at: index)
+    }
+    func windows() -> [NSWindow] {
+        NSApp.windows.filter { $0.isVisible && $0.title == L10n.text("update.title") }
+    }
+    func button(_ title: String, in view: NSView) -> NSButton? {
+        if let button = view as? NSButton, button.title == title { return button }
+        for child in view.subviews {
+            if let match = button(title, in: child) { return match }
+        }
+        return nil
+    }
+
+    let original = Language.selection
+    defer { select(original) }
+    select(.english)
+    choose("Check Automatically")
+    check("从菜单开启自动检查，发现新版只显示菜单提示",
+          waitUntil(2) { updates.available != nil } && windows().isEmpty && updates.automatic)
+    choose("LightTab 1.8.0 Available…")
+    guard let window = windows().first, let view = window.contentView else {
+        return check("从菜单打开更新窗口", false)
+    }
+    select(.chinese)
+    check("切换语言后权限窗口、更新窗口和菜单立即同步",
+          permissions?.title == "LightTab 权限设置" && window.title == "LightTab 软件更新" &&
+          button("跳过此版本", in: view) != nil && menu.item(withTitle: "自动检查更新")?.state == .on)
+    choose("检查更新…")
+    choose("发现新版 1.8.0…")
+    check("检查中点击旧提醒，仍只有一个可取消的窗口",
+          windows().count == 1 && button("取消", in: view) != nil)
+    window.close()
+    spin(0.25)
+    check("关闭后检查结束也不会重新弹窗", !updates.checking && windows().isEmpty)
+    choose("自动检查更新")
+    choose("发现新版 1.8.0…")
+    button("稍后提醒", in: view)?.performClick(nil)
+    check("从窗口推迟提醒，关闭窗口并隐藏菜单提示",
+          !updates.automatic && windows().isEmpty && updates.available == nil &&
+          menu.item(withTitle: "发现新版 1.8.0…")?.isHidden == true)
 }

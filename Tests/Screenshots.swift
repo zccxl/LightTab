@@ -1,7 +1,7 @@
 import AppKit
 
 /// 把面板和权限窗口的各种状态截成图，肉眼检查样式。需要终端有「屏幕录制」权限
-func takeScreenshots() {
+@MainActor func takeScreenshots() {
     guard let screen = testScreen else { return }
     let folder = testDirectory.appendingPathComponent("shots")
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -31,7 +31,7 @@ func takeScreenshots() {
                 if item.file == "panel-fullscreen", i == 1 || i == 2 {
                     return AppEntry(app: SampleApp(icons[1], pid: 2), windowCount: 1,
                                     onscreenCount: i == 1 ? 0 : 1, targetWindow: i,
-                                    fullScreenLabel: i == 1 ? "全屏" : nil)
+                                    fullScreenIndex: i == 1 ? 0 : nil)
                 }
                 return AppEntry(app: SampleApp(icons[i % icons.count], pid: pid_t(i + 1)), windowCount: 1, onscreenCount: i % 5 == 3 ? 0 : 1)
             })
@@ -72,7 +72,7 @@ func takeScreenshots() {
             for (window, layer) in windowsOnScreen(of: getpid()) where layer == NSWindow.Level.popUpMenu.rawValue {
                 capture(["-o", "-l\(window)"], folder, file)
             }
-            menu.cancelTracking()
+            MainActor.assumeIsolated { delegate.testMenu?.cancelTracking() }
         }
         RunLoop.main.add(timer, forMode: .common)
         menu.popUp(positioning: nil, at: NSPoint(x: screen.frame.midX, y: screen.frame.maxY - 60), in: nil)

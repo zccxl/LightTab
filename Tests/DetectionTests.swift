@@ -28,6 +28,7 @@ func testWindowRules() {
 /// 哪些应用算“有窗口”，以及在 Dock 上找不找得到它们
 func testDetection() {
     testWindowRules()
+    MainActor.assumeIsolated { testUpdates() }
     let plain = DummyApp("LTPlain"), floating = DummyApp("LTFloating", floating: true)
     let minimized = DummyApp("LTMinimized"), closed = DummyApp("LTClosed")
     let samePrefix = DummyApp("LTPlain Music"), renamed = DummyApp("LTCode", fileName: "LTPlain Studio Code")

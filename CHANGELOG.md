@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 · Build 11 · Unreleased
+
+- The menu, full-screen labels, slider, permission guide and update window
+  support English and Simplified Chinese. Follow macOS or switch in the menu.
+- Check GitHub for stable releases manually, or opt into daily checks.
+  Review notes, skip a version or defer its reminder for 24 hours.
+  Downloads and installation remain manual.
+- DMG packaging now generates an `update.json` release attachment for
+  clients affected by GitHub API rate limits.
+
 ## 1.6.2 · Build 10
 
 First open-source release under the [MIT license](LICENSE).

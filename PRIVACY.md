@@ -2,9 +2,21 @@
 
 [简体中文](#简体中文)
 
-LightTab 1.6.2 runs on your Mac. The app makes no network requests and sends
-no analytics, crash reports or usage data to the project. macOS handles its
-own security checks and diagnostic settings.
+LightTab 1.7.0 switches windows locally. Network access is limited to update
+checks you request or enable. LightTab sends no analytics, crash reports or
+usage data to the project. macOS manages its own security checks and diagnostics.
+
+## Update checks
+
+**Check for Updates…** requests the latest stable release from GitHub over
+HTTPS. **Check Automatically** is off by default. When enabled, it checks
+at most once every 24 hours. If the API is unavailable, LightTab can read
+the release’s `update.json` attachment or the destination of the latest
+release link. GitHub and its delivery servers receive connection data
+such as your IP address and a LightTab user agent. The request contains
+no keystrokes, window or app lists, device identifiers or account credentials.
+The update session uses no saved cookies. Opening a release in your browser
+uses your browser’s settings. Downloads and installation are manual.
 
 ## During a switch
 
@@ -31,13 +43,14 @@ window may request **Input Monitoring**. These macOS permissions are broad.
 The app works without Full Disk Access or Screen Recording.
 
 Recent switch targets and window query results stay in process memory.
-LightTab saves two preferences, `LightTab.interceptEnabled` and
-`LightTab.panelScale`, under `com.zxl.LightTab`. macOS manages the optional
+LightTab saves switcher settings, panel size, language and update preferences
+under `com.zxl.LightTab`. These can include the last check attempt, a skipped
+version, a reminder date and available release notes. macOS manages the optional
 login item and permission grants. On launch, LightTab removes obsolete
 window identifiers and a legacy trace file left by early builds.
 
-To stop interception, turn off **替换系统 ⌘Tab 切换器** in the LightTab menu.
-To remove the app, turn off **登录时自动启动**, quit LightTab, remove its
+To stop interception, turn off **Replace the System ⌘Tab Switcher** in the LightTab menu.
+To remove the app, turn off **Open at Login**, quit LightTab, remove its
 grants in **System Settings → Privacy & Security**, and move the app to
 the Trash. After quitting, `defaults delete com.zxl.LightTab` optionally
 resets the saved preferences.
@@ -53,8 +66,14 @@ output before sharing a bug report.
 
 ## 简体中文
 
-LightTab 1.6.2 在本机运行。应用没有网络请求，也不会向项目发送统计、
-崩溃报告或使用记录。macOS 自行管理系统安全检查和诊断设置。
+LightTab 1.7.0 在本机处理窗口切换。只有你主动检查更新或开启自动检查时才联网。
+应用不会向项目发送统计、崩溃报告或使用记录。macOS 自行管理系统安全检查和诊断设置。
+
+- **检查更新**　通过 HTTPS 向 GitHub 查询最新正式版。自动检查默认关闭，开启后每
+  24 小时最多检查一次。接口不可用时，可能读取发布附件 `update.json` 或最新发布页的
+  跳转地址。GitHub 及其分发服务器会收到 IP 地址、LightTab 客户端名称等连接信息。
+  请求不携带按键、窗口和应用列表、设备标识、账户凭据或已保存的 Cookie。
+  前往发布页时使用浏览器自身的设置，由你手动下载安装。
 
 - **键盘**　启用接管时，LightTab 会收到全局按键按下、松开和修饰键变化事件，
   检查键码、修饰键和重复标记。平时放行无关按键。切换期间会处理选择操作，
@@ -68,8 +87,9 @@ LightTab 1.6.2 在本机运行。应用没有网络请求，也不会向项目�
 - **权限**　「辅助功能」用于接管 ⌘Tab、操作程序坞图标和置前窗口。
   如果仍无法接管，引导窗口会提示开启「输入监控」。这两项权限覆盖面较广。
   日常使用无需「完全磁盘访问权限」和「屏幕录制」。
-- **本地数据**　切换顺序和窗口查询缓存保存在进程内存中。替换开关和面板大小
-  保存在 `com.zxl.LightTab` 的偏好设置里。登录项和授权由系统管理。启动时会清理
+- **本地数据**　切换顺序和窗口查询缓存保存在进程内存中。替换开关、面板大小、
+  语言、自动检查开关、上次检查时间、跳过的版本、提醒日期和可用新版说明保存在
+  `com.zxl.LightTab` 的偏好设置里。登录项和授权由系统管理。启动时会清理
   早期版本留下的窗口标记和旧日志。
 - **停用与移除**　在菜单中关闭「替换系统 ⌘Tab 切换器」即可停用。卸载时先
   取消「登录时自动启动」，退出 LightTab，到「系统设置 → 隐私与安全性」撤销权限，

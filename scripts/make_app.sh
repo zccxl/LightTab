@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-VERSION="1.6.2"
-BUILD="10"
+VERSION="1.7.0"
+BUILD="11"
 APP_DIR=dist/LightTab.app
 
 if [[ "$(uname -m)" != arm64 ]]; then
@@ -40,6 +40,12 @@ swiftc -O -whole-module-optimization -swift-version 5 -module-name LightTab \
     -target arm64-apple-macosx13.0 Sources/LightTab/*.swift -o "$BINARY"
 strip -S "$BINARY"
 cp -X Resources/AppIcon.icns LICENSE PRIVACY.md "$STAGED_APP/Contents/Resources/"
+for language in en zh-Hans; do
+    strings="Sources/LightTab/Localization/$language.lproj/Localizable.strings"
+    plutil -lint -s "$strings"
+    mkdir "$STAGED_APP/Contents/Resources/$language.lproj"
+    cp -X "$strings" "$STAGED_APP/Contents/Resources/$language.lproj/"
+done
 
 cat > "$STAGED_APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -49,6 +55,7 @@ cat > "$STAGED_APP/Contents/Info.plist" <<PLIST
 	<key>CFBundleExecutable</key><string>LightTab</string>
 	<key>CFBundleIdentifier</key><string>com.zxl.LightTab</string>
 	<key>CFBundleName</key><string>LightTab</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleDisplayName</key><string>LightTab</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$VERSION</string>
