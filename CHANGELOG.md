@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.0 · Build 11 · Unreleased
+## 1.7.0 · Build 11
 
 - The menu, full-screen labels, slider, permission guide and update window
   support English and Simplified Chinese. Follow macOS or switch in the menu.
