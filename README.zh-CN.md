@@ -1,6 +1,6 @@
 # LightTab
 
-[下载 Mac 版](https://github.com/zccxl/LightTab/releases/latest) · [English](README.md) · [隐私说明](PRIVACY.md#简体中文) · [更新记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
+[官网](https://zccxl.github.io/LightTab/) · [下载 Mac 版](https://github.com/zccxl/LightTab/releases/latest) · [English](README.md) · [隐私说明](PRIVACY.md#简体中文) · [更新记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
 
 用 **⌘Tab** 在 Mac 上切换应用和全屏窗口。同一应用的普通窗口合并为一格，每个全屏窗口单独一格。
 

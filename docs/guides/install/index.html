@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安装 LightTab 与首次授权 · LightTab</title>
+  <meta name="description" content="LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予辅助功能权限。">
+  <meta name="theme-color" content="#f7faff">
+  <link rel="canonical" href="https://zccxl.github.io/LightTab/guides/install/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/guides/install/">
+  <link rel="alternate" hreflang="en" href="https://zccxl.github.io/LightTab/en/guides/install/">
+  <link rel="alternate" hreflang="x-default" href="https://zccxl.github.io/LightTab/guides/install/">
+  <link rel="icon" type="image/png" href="../../images/lighttab.png">
+  <link rel="apple-touch-icon" href="../../images/lighttab.png">
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="LightTab">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:url" content="https://zccxl.github.io/LightTab/guides/install/">
+  <meta property="og:title" content="安装 LightTab 与首次授权 · LightTab">
+  <meta property="og:description" content="LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予辅助功能权限。">
+  <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="安装 LightTab 与首次授权 · LightTab">
+  <meta name="twitter:description" content="LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予辅助功能权限。">
+  <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
+  <meta name="twitter:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "url": "https://zccxl.github.io/LightTab/guides/install/",
+    "inLanguage": "zh-Hans",
+    "description": "LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予辅助功能权限。",
+    "image": "https://zccxl.github.io/LightTab/images/share-zh.jpg",
+    "headline": "安装 LightTab 与首次授权 · LightTab",
+    "author": {
+      "@type": "Organization",
+      "name": "LightTab contributors",
+      "url": "https://github.com/zccxl/LightTab"
+    }
+  }
+  </script>
+  <script src="../../site.js" defer></script>
+</head>
+<body class="guide">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="topbar wrap">
+    <a class="brand" href="../../"><img src="../../images/lighttab.png" width="48" height="48" alt="">LightTab</a>
+    <nav id="topics" aria-label="站内导航">
+      <a href="../../#guides">使用教程</a>
+      <a href="../../#shortcuts">快捷键</a>
+      <a href="../../#faq">常见问题</a>
+    </nav>
+    <div class="tools">
+      <a class="source" href="https://github.com/zccxl/LightTab" aria-label="GitHub">
+        <img src="../../images/github.png" width="20" height="20" alt=""><span>GitHub</span>
+      </a>
+      <a class="language" rel="alternate" hreflang="en" lang="en" href="../../en/guides/install/">
+        <span class="globe" aria-hidden="true"></span>English
+      </a>
+      <button class="toggle" type="button" aria-controls="topics" aria-expanded="false" aria-label="导航菜单" hidden></button>
+    </div>
+  </header>
+  <main class="article" id="main">
+    <a class="back" href="../../#guides">← 使用教程</a>
+    <h1>安装 LightTab 与首次授权</h1>
+    <p class="intro">LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予辅助功能权限。</p>
+    <figure class="permission">
+      <img src="../../images/permissions-zh.png" alt="LightTab 权限设置显示辅助功能已授权" width="480" height="204">
+    </figure>
+    <h2>下载并核对安装包</h2>
+    <p>从 <a href="https://github.com/zccxl/LightTab/releases/tag/v1.7.0">GitHub 正式发布页</a>下载 <a href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg">LightTab-1.7.0.dmg</a> 和 <a href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/SHA256SUMS.txt">SHA256SUMS.txt</a>，把两个文件放到同一个文件夹。在该文件夹中打开终端并运行下面的命令。</p>
+    <pre><code>shasum -a 256 -c SHA256SUMS.txt</code></pre>
+    <p>确认文件名正确且结果为 OK。打开 DMG，把 LightTab 拖进「应用程序」，再从那里打开。</p>
+    <h2>首次打开时提示无法验证开发者</h2>
+    <p>确认来源可信且文件校验通过后，先尝试打开一次，再到「系统设置 → 隐私与安全性」找到 LightTab，点「仍要打开」并确认。若系统报告文件损坏或恶意软件，请停止安装并重新检查来源。<a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a></p>
+    <h2 id="permissions">授予辅助功能权限</h2>
+    <ol>
+      <li>在「系统设置 → 隐私与安全性 → 辅助功能」中找到并开启 LightTab。</li>
+      <li>看到「已就绪」后，按住 ⌘ 再按 Tab 试试。仅当引导窗口提示时才需要开启「输入监控」。</li>
+      <li>如果仍显示系统切换器，打开 LightTab 菜单，确认「替换系统 ⌘Tab 切换器」已勾选。短横表示开关已开，但权限尚未生效。</li>
+    </ol>
+    <p>升级后若授权失效，先退出 LightTab，关闭再打开它的辅助功能开关，然后重新启动。必要时移除旧条目并重新添加「应用程序」中的 LightTab。</p>
+    <h2>打开菜单与更新</h2>
+    <p>点击菜单栏图标，或者再打开一次运行中的 LightTab。可在「语言」中选择简体中文或 English，也可以拖动「面板大小」滑块。选择「检查更新…」可查看正式版。升级前请先退出正在运行的版本，再将新版拖入「应用程序」并替换。</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg"><span class="download" aria-hidden="true"></span>免费下载 Mac 版</a>
+      <a class="button secondary" href="../../#shortcuts">键盘快捷键 <span aria-hidden="true">→</span></a>
+    </div>
+    <p class="compatibility">v1.7.0 · macOS 13+ · Apple 芯片 · 自签名，未经 Apple 公证</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 LightTab contributors</span>
+      <nav aria-label="项目链接">
+        <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md#简体中文">隐私说明</a>
+        <a href="https://github.com/zccxl/LightTab/blob/main/LICENSE">MIT 许可证</a>
+        <a href="https://github.com/zccxl/LightTab/releases">更新记录</a>
+        <a href="https://github.com/zccxl/LightTab/issues">反馈问题</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

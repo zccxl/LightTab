@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Switch between full-screen windows of the same Mac app · LightTab</title>
+  <meta name="description" content="With regular Chrome windows and two full-screen windows open, LightTab gives you three targets. Select each Chrome icon below to see how the label changes.">
+  <meta name="theme-color" content="#f7faff">
+  <link rel="canonical" href="https://zccxl.github.io/LightTab/en/guides/full-screen-windows/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/guides/full-screen-windows/">
+  <link rel="alternate" hreflang="en" href="https://zccxl.github.io/LightTab/en/guides/full-screen-windows/">
+  <link rel="alternate" hreflang="x-default" href="https://zccxl.github.io/LightTab/guides/full-screen-windows/">
+  <link rel="icon" type="image/png" href="../../../images/lighttab.png">
+  <link rel="apple-touch-icon" href="../../../images/lighttab.png">
+  <link rel="preload" href="../../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../../style.css">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="LightTab">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://zccxl.github.io/LightTab/en/guides/full-screen-windows/">
+  <meta property="og:title" content="Switch between full-screen windows of the same Mac app · LightTab">
+  <meta property="og:description" content="With regular Chrome windows and two full-screen windows open, LightTab gives you three targets. Select each Chrome icon below to see how the label changes.">
+  <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LightTab showing regular Chrome windows and two full-screen windows">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Switch between full-screen windows of the same Mac app · LightTab">
+  <meta name="twitter:description" content="With regular Chrome windows and two full-screen windows open, LightTab gives you three targets. Select each Chrome icon below to see how the label changes.">
+  <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-en.jpg">
+  <meta name="twitter:image:alt" content="LightTab showing regular Chrome windows and two full-screen windows">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "url": "https://zccxl.github.io/LightTab/en/guides/full-screen-windows/",
+    "inLanguage": "en",
+    "description": "With regular Chrome windows and two full-screen windows open, LightTab gives you three targets. Select each Chrome icon below to see how the label changes.",
+    "image": "https://zccxl.github.io/LightTab/images/share-en.jpg",
+    "headline": "Switch between full-screen windows of the same Mac app · LightTab",
+    "author": {
+      "@type": "Organization",
+      "name": "LightTab contributors",
+      "url": "https://github.com/zccxl/LightTab"
+    }
+  }
+  </script>
+  <script src="../../../site.js" defer></script>
+</head>
+<body class="guide">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar wrap">
+    <a class="brand" href="../../"><img src="../../../images/lighttab.png" width="48" height="48" alt="">LightTab</a>
+    <nav id="topics" aria-label="Site navigation">
+      <a href="../../#guides">Guides</a>
+      <a href="../../#shortcuts">Shortcuts</a>
+      <a href="../../#faq">FAQ</a>
+    </nav>
+    <div class="tools">
+      <a class="source" href="https://github.com/zccxl/LightTab" aria-label="GitHub">
+        <img src="../../../images/github.png" width="20" height="20" alt=""><span>GitHub</span>
+      </a>
+      <a class="language" rel="alternate" hreflang="zh-Hans" lang="zh-Hans" href="../../../guides/full-screen-windows/">
+        <span class="globe" aria-hidden="true"></span>简体中文
+      </a>
+      <button class="toggle" type="button" aria-controls="topics" aria-expanded="false" aria-label="Navigation menu" hidden></button>
+    </div>
+  </header>
+  <main class="article" id="main">
+    <a class="back" href="../../#guides">← All guides</a>
+    <h1>Switch between full-screen windows of the same Mac app</h1>
+    <p class="intro">With regular Chrome windows and two full-screen windows open, LightTab gives you three targets. Select each Chrome icon below to see how the label changes.</p>
+    <figure class="guide-demo">
+      <div class="demo">
+        <div class="switcher" role="radiogroup" aria-label="LightTab switcher demo">
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Finder">
+            <span class="icon finder" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Finder</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · Full Screen 1">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · Full Screen 1</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · Full Screen 2" checked>
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · Full Screen 2</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Notes">
+            <span class="icon notes" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Notes</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Music">
+            <span class="icon music" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Music</span>
+          </label>
+        </div>
+        <div class="controls">
+          <button type="button" class="previous" aria-label="Previous window" hidden></button>
+          <span>Select an icon to try it</span>
+          <button type="button" class="next" aria-label="Next window" hidden></button>
+        </div>
+        <span class="sr-only" aria-live="polite"></span>
+      </div>
+    </figure>
+    <h2>Put two windows in full screen</h2>
+    <p>In Chrome, press ⌘N to open a new window. Click the green button at the top left to enter full screen. Return to your desktop and repeat with another window. Keep a regular window open to reproduce the example above.</p>
+    <h2>Pick a window by its number</h2>
+    <ul>
+      <li><strong>Google Chrome</strong> groups all regular windows into one entry.</li>
+      <li><strong>Google Chrome · Full Screen 1</strong> and <strong>Full Screen 2</strong> each represent a separate window. Look for the diagonal arrows in the top-right corner. A single full-screen window needs no number.</li>
+    </ul>
+    <p>Hold ⌘ and press Tab until Full Screen 2 is selected. Release ⌘ to go there. Use ⇧Tab to step back or click the icon directly.</p>
+    <h2>Go back and forth</h2>
+    <p>Visit each full-screen window once. A quick tap of ⌘Tab now takes you back to the previous one. LightTab remembers the two windows separately in recent history.</p>
+    <p>Browser tabs share their parent window. To give a tab its own entry, drag it into a separate window and put that window in full screen.</p>
+    <p>See an orange dot on an icon? <a href="../../guides/spaces/">Learn how switching across Spaces works</a>.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg"><span class="download" aria-hidden="true"></span>Download for Mac</a>
+      <a class="button secondary" href="../../guides/install/">Install guide <span aria-hidden="true">→</span></a>
+    </div>
+    <p class="compatibility">v1.7.0 · macOS 13+ · Apple silicon · Self-signed, not notarized</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 LightTab contributors</span>
+      <nav aria-label="Project links">
+        <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md">Privacy</a>
+        <a href="https://github.com/zccxl/LightTab/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/zccxl/LightTab/releases">Releases</a>
+        <a href="https://github.com/zccxl/LightTab/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

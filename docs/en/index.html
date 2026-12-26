@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LightTab · A Mac ⌘Tab switcher for apps and full-screen windows</title>
+  <meta name="description" content="Use ⌘Tab to switch to individual full-screen windows across Spaces. LightTab groups regular windows by app. Free and open source for Apple silicon Macs running macOS 13 or later.">
+  <meta name="theme-color" content="#c8e2ff">
+  <link rel="canonical" href="https://zccxl.github.io/LightTab/en/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/">
+  <link rel="alternate" hreflang="en" href="https://zccxl.github.io/LightTab/en/">
+  <link rel="alternate" hreflang="x-default" href="https://zccxl.github.io/LightTab/">
+  <link rel="icon" type="image/png" href="../images/lighttab.png">
+  <link rel="apple-touch-icon" href="../images/lighttab.png">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LightTab">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://zccxl.github.io/LightTab/en/">
+  <meta property="og:title" content="LightTab · A Mac ⌘Tab switcher for apps and full-screen windows">
+  <meta property="og:description" content="Use ⌘Tab to switch to individual full-screen windows across Spaces. LightTab groups regular windows by app. Free and open source for Apple silicon Macs running macOS 13 or later.">
+  <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LightTab showing regular Chrome windows and two full-screen windows">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LightTab · A Mac ⌘Tab switcher for apps and full-screen windows">
+  <meta name="twitter:description" content="Use ⌘Tab to switch to individual full-screen windows across Spaces. LightTab groups regular windows by app. Free and open source for Apple silicon Macs running macOS 13 or later.">
+  <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-en.jpg">
+  <meta name="twitter:image:alt" content="LightTab showing regular Chrome windows and two full-screen windows">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "url": "https://zccxl.github.io/LightTab/en/",
+    "inLanguage": "en",
+    "description": "Use ⌘Tab to switch to individual full-screen windows across Spaces. LightTab groups regular windows by app. Free and open source for Apple silicon Macs running macOS 13 or later.",
+    "image": "https://zccxl.github.io/LightTab/images/share-en.jpg",
+    "name": "LightTab",
+    "operatingSystem": "macOS 13+",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "1.7.0",
+    "license": "https://github.com/zccxl/LightTab/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script src="../site.js" defer></script>
+</head>
+<body class="landing">
+  <div class="sky">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar wrap">
+      <a class="brand" href="./"><img src="../images/lighttab.png" width="48" height="48" alt="">LightTab</a>
+      <nav id="topics" aria-label="Site navigation">
+        <a href="./#guides">Guides</a>
+        <a href="./#shortcuts">Shortcuts</a>
+        <a href="./#faq">FAQ</a>
+      </nav>
+      <div class="tools">
+        <a class="source" href="https://github.com/zccxl/LightTab" aria-label="GitHub">
+          <img src="../images/github.png" width="20" height="20" alt=""><span>GitHub</span>
+        </a>
+        <a class="language" rel="alternate" hreflang="zh-Hans" lang="zh-Hans" href="../">
+          <span class="globe" aria-hidden="true"></span>简体中文
+        </a>
+        <button class="toggle" type="button" aria-controls="topics" aria-expanded="false" aria-label="Navigation menu" hidden></button>
+      </div>
+    </header>
+    <main id="main" class="hero">
+      <div class="pitch wrap">
+        <h1><span class="combo" aria-label="Command Tab"><kbd>⌘</kbd><kbd>Tab</kbd></span> to any <span>full-screen window</span></h1>
+        <p class="lead">LightTab groups regular windows by app and gives each full-screen window its own spot.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg"><span class="download" aria-hidden="true"></span>Download for Mac</a>
+          <a class="button secondary" href="guides/install/">Install guide <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="compatibility"><a href="https://github.com/zccxl/LightTab/releases/tag/v1.7.0">v1.7.0</a> · macOS 13+ · Apple silicon <span>·</span> Self-signed, not notarized</p>
+      </div>
+      <div class="demo">
+        <div class="switcher" role="radiogroup" aria-label="LightTab switcher demo">
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Finder">
+            <span class="icon finder" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Finder</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · Full Screen 1" checked>
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · Full Screen 1</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · Full Screen 2">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · Full Screen 2</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Notes">
+            <span class="icon notes" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Notes</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Music">
+            <span class="icon music" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Music</span>
+          </label>
+        </div>
+        <div class="controls">
+          <button type="button" class="previous" aria-label="Previous window" hidden></button>
+          <span>Select an icon to try it</span>
+          <button type="button" class="next" aria-label="Next window" hidden></button>
+        </div>
+        <span class="sr-only" aria-live="polite"></span>
+      </div>
+    </main>
+  </div>
+
+  <section class="wrap block" id="guides">
+    <h2>Guides</h2>
+    <div class="cards">
+      <a class="card" href="guides/full-screen-windows/">
+        <div class="art windows" aria-hidden="true"><span class="icon chrome"></span><span class="icon chrome"><span class="full"></span></span></div>
+        <h3>Switch between full-screen Chrome windows<span aria-hidden="true">↗</span></h3>
+        <p>Pick a specific full-screen window while keeping regular windows together.</p>
+      </a>
+      <a class="card" href="guides/spaces/">
+        <div class="art spaces" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h3>Switch across Spaces<span aria-hidden="true">↗</span></h3>
+        <p>Read the orange dot and bring back hidden or minimized windows.</p>
+      </a>
+      <a class="card" href="guides/install/">
+        <div class="art setup" aria-hidden="true"><img src="../images/lighttab.png" width="110" height="110" alt=""></div>
+        <h3>Install and grant access<span aria-hidden="true">↗</span></h3>
+        <p>Verify the download, open LightTab and enable Accessibility.</p>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap block" id="shortcuts">
+    <h2>Keyboard shortcuts</h2>
+    <dl class="shortcuts">
+      <div><dt>Return to the previous target</dt><dd>Tap<kbd>⌘</kbd><kbd>Tab</kbd></dd></div>
+      <div><dt>Show the panel and move forward</dt><dd>Hold ⌘, press<kbd>Tab</kbd></dd></div>
+      <div><dt>Move backward while holding ⌘</dt><dd><kbd>⇧</kbd><kbd>Tab</kbd></dd></div>
+      <div><dt>Step left or right while holding ⌘</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+      <div><dt>Switch to the selection</dt><dd>Release ⌘ or press<kbd>Return</kbd></dd></div>
+      <div><dt>Cancel the switch</dt><dd><kbd>Esc</kbd></dd></div>
+      <div><dt>Hide the selected app</dt><dd><kbd>⌘</kbd><kbd>H</kbd></dd></div>
+      <div><dt>Quit the selected app</dt><dd><kbd>⌘</kbd><kbd>Q</kbd></dd></div>
+    </dl>
+    <p class="aside">With the panel open, ⌘H and ⌘Q affect the entire app, including all its full-screen windows. LightTab protects Finder from quitting.</p>
+  </section>
+
+  <section class="wrap block faq" id="faq">
+    <h2>FAQ</h2>
+    <div>
+      <details>
+        <summary>Will LightTab run on my Mac?</summary>
+        <p>LightTab is free and open source under the MIT license. It requires an Apple silicon Mac running macOS 13 or later. Choose About This Mac in the Apple menu to check your chip and macOS version.</p>
+      </details>
+      <details>
+        <summary>How do I open settings if the menu bar icon is hidden?</summary>
+        <p>Open the running app again from Applications or your launcher. A menu appears at the pointer. Drag Panel Size to preview 60% to 180%. It snaps to 100% near the default and scales down when needed to fit one row.</p>
+      </details>
+      <details>
+        <summary>Can I change the language?</summary>
+        <p>Choose Language → English, 简体中文 or System Default from the menu. If the menu is in Chinese, choose 语言 → English. The change takes effect immediately and persists across launches.</p>
+      </details>
+      <details>
+        <summary>Why does LightTab need Accessibility?</summary>
+        <p>LightTab uses this access to handle ⌘Tab, raise windows and restore minimized apps. Keyboard and window information stays on your Mac. LightTab contacts GitHub only when you request or enable update checks. <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md">Read the privacy notice</a></p>
+      </details>
+      <details>
+        <summary>How do updates work?</summary>
+        <p>Choose Check for Updates… in the menu. Optional automatic checks run at most once every 24 hours. You can read the notes, skip a version or defer a reminder for 24 hours. Download the DMG from GitHub, quit LightTab, then replace the old copy in Applications.</p>
+      </details>
+      <details>
+        <summary>How can I restore the macOS switcher?</summary>
+        <p>Turn off Replace the System ⌘Tab Switcher in the menu. To uninstall, turn off Open at Login, quit LightTab, remove its permissions, then move the app to the Trash.</p>
+      </details>
+    </div>
+  </section>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 LightTab contributors</span>
+      <nav aria-label="Project links">
+        <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md">Privacy</a>
+        <a href="https://github.com/zccxl/LightTab/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/zccxl/LightTab/releases">Releases</a>
+        <a href="https://github.com/zccxl/LightTab/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

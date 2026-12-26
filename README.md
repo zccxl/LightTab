@@ -1,6 +1,6 @@
 # LightTab
 
-[Download for Mac](https://github.com/zccxl/LightTab/releases/latest) · [简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://zccxl.github.io/LightTab/en/) · [Download for Mac](https://github.com/zccxl/LightTab/releases/latest) · [简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 Use **⌘Tab** to switch between apps and individual full-screen windows on macOS. LightTab groups an app’s regular windows into one entry and gives each full-screen window its own.
 

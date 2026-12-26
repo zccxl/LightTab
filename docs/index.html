@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LightTab · 用 ⌘Tab 切换 Mac 全屏窗口和应用</title>
+  <meta name="description" content="LightTab 是免费开源的 Mac 应用切换器。用 ⌘Tab 单独选择每个全屏窗口，跨桌面切换，保留同一应用的普通窗口分组。支持 Apple 芯片和 macOS 13 及以上版本。">
+  <meta name="theme-color" content="#c8e2ff">
+  <link rel="canonical" href="https://zccxl.github.io/LightTab/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/">
+  <link rel="alternate" hreflang="en" href="https://zccxl.github.io/LightTab/en/">
+  <link rel="alternate" hreflang="x-default" href="https://zccxl.github.io/LightTab/">
+  <link rel="icon" type="image/png" href="./images/lighttab.png">
+  <link rel="apple-touch-icon" href="./images/lighttab.png">
+  <link rel="preload" href="./fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LightTab">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:url" content="https://zccxl.github.io/LightTab/">
+  <meta property="og:title" content="LightTab · 用 ⌘Tab 切换 Mac 全屏窗口和应用">
+  <meta property="og:description" content="LightTab 是免费开源的 Mac 应用切换器。用 ⌘Tab 单独选择每个全屏窗口，跨桌面切换，保留同一应用的普通窗口分组。支持 Apple 芯片和 macOS 13 及以上版本。">
+  <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LightTab · 用 ⌘Tab 切换 Mac 全屏窗口和应用">
+  <meta name="twitter:description" content="LightTab 是免费开源的 Mac 应用切换器。用 ⌘Tab 单独选择每个全屏窗口，跨桌面切换，保留同一应用的普通窗口分组。支持 Apple 芯片和 macOS 13 及以上版本。">
+  <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
+  <meta name="twitter:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "url": "https://zccxl.github.io/LightTab/",
+    "inLanguage": "zh-Hans",
+    "description": "LightTab 是免费开源的 Mac 应用切换器。用 ⌘Tab 单独选择每个全屏窗口，跨桌面切换，保留同一应用的普通窗口分组。支持 Apple 芯片和 macOS 13 及以上版本。",
+    "image": "https://zccxl.github.io/LightTab/images/share-zh.jpg",
+    "name": "LightTab",
+    "operatingSystem": "macOS 13+",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "1.7.0",
+    "license": "https://github.com/zccxl/LightTab/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script src="./site.js" defer></script>
+</head>
+<body class="landing">
+  <div class="sky">
+    <a class="skip" href="#main">跳到正文</a>
+    <header class="topbar wrap">
+      <a class="brand" href="./"><img src="./images/lighttab.png" width="48" height="48" alt="">LightTab</a>
+      <nav id="topics" aria-label="站内导航">
+        <a href="./#guides">使用教程</a>
+        <a href="./#shortcuts">快捷键</a>
+        <a href="./#faq">常见问题</a>
+      </nav>
+      <div class="tools">
+        <a class="source" href="https://github.com/zccxl/LightTab" aria-label="GitHub">
+          <img src="./images/github.png" width="20" height="20" alt=""><span>GitHub</span>
+        </a>
+        <a class="language" rel="alternate" hreflang="en" lang="en" href="./en/">
+          <span class="globe" aria-hidden="true"></span>English
+        </a>
+        <button class="toggle" type="button" aria-controls="topics" aria-expanded="false" aria-label="导航菜单" hidden></button>
+      </div>
+    </header>
+    <main id="main" class="hero">
+      <div class="pitch wrap">
+        <h1>用 <span class="combo" aria-label="Command Tab"><kbd>⌘</kbd><kbd>Tab</kbd></span> <span>直达全屏窗口</span></h1>
+        <p class="lead">LightTab 把普通窗口按应用分组，<span>每个全屏窗口单独一格。</span></p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg"><span class="download" aria-hidden="true"></span>免费下载 Mac 版</a>
+          <a class="button secondary" href="guides/install/">安装指南 <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="compatibility"><a href="https://github.com/zccxl/LightTab/releases/tag/v1.7.0">v1.7.0</a> · macOS 13+ · Apple 芯片 <span>·</span> 自签名，未经 Apple 公证</p>
+      </div>
+      <div class="demo">
+        <div class="switcher" role="radiogroup" aria-label="LightTab 窗口切换演示">
+          <label class="tile">
+            <input type="radio" name="window" aria-label="访达">
+            <span class="icon finder" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">访达</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · 全屏 1" checked>
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · 全屏 1</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · 全屏 2">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · 全屏 2</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="备忘录">
+            <span class="icon notes" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">备忘录</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="音乐">
+            <span class="icon music" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">音乐</span>
+          </label>
+        </div>
+        <div class="controls">
+          <button type="button" class="previous" aria-label="上一个窗口" hidden></button>
+          <span>点选图标，体验切换</span>
+          <button type="button" class="next" aria-label="下一个窗口" hidden></button>
+        </div>
+        <span class="sr-only" aria-live="polite"></span>
+      </div>
+    </main>
+  </div>
+
+  <section class="wrap block" id="guides">
+    <h2>使用教程</h2>
+    <div class="cards">
+      <a class="card" href="guides/full-screen-windows/">
+        <div class="art windows" aria-hidden="true"><span class="icon chrome"></span><span class="icon chrome"><span class="full"></span></span></div>
+        <h3>同一个 Chrome，怎么选中第二个全屏窗口？<span aria-hidden="true">↗</span></h3>
+        <p>看懂全屏编号，把普通窗口和全屏窗口分开选。</p>
+      </a>
+      <a class="card" href="guides/spaces/">
+        <div class="art spaces" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h3>在不同桌面之间切换<span aria-hidden="true">↗</span></h3>
+        <p>认识图标上的橙点，找回隐藏或最小化的窗口。</p>
+      </a>
+      <a class="card" href="guides/install/">
+        <div class="art setup" aria-hidden="true"><img src="./images/lighttab.png" width="110" height="110" alt=""></div>
+        <h3>安装与首次授权<span aria-hidden="true">↗</span></h3>
+        <p>核对下载文件，完成首次打开和辅助功能授权。</p>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap block" id="shortcuts">
+    <h2>键盘快捷键</h2>
+    <dl class="shortcuts">
+      <div><dt>快速切回上一个目标</dt><dd>轻点<kbd>⌘</kbd><kbd>Tab</kbd></dd></div>
+      <div><dt>显示面板，向后选择</dt><dd>按住 ⌘ 再按<kbd>Tab</kbd></dd></div>
+      <div><dt>按住 ⌘，反向选择</dt><dd><kbd>⇧</kbd><kbd>Tab</kbd></dd></div>
+      <div><dt>按住 ⌘，左右移动</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+      <div><dt>切到所选窗口</dt><dd>松开 ⌘ 或按<kbd>Return</kbd></dd></div>
+      <div><dt>取消切换</dt><dd><kbd>Esc</kbd></dd></div>
+      <div><dt>隐藏整个选中应用</dt><dd><kbd>⌘</kbd><kbd>H</kbd></dd></div>
+      <div><dt>退出整个选中应用</dt><dd><kbd>⌘</kbd><kbd>Q</kbd></dd></div>
+    </dl>
+    <p class="aside">面板显示时，⌘H 和 ⌘Q 会作用于整个应用，包括它的所有全屏窗口。LightTab 会阻止用 ⌘Q 退出访达。</p>
+  </section>
+
+  <section class="wrap block faq" id="faq">
+    <h2>常见问题</h2>
+    <div>
+      <details>
+        <summary>我的 Mac 可以使用 LightTab 吗？</summary>
+        <p>LightTab 免费开源，采用 MIT 许可证，适用于搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。可在苹果菜单的「关于本机」中查看芯片和系统版本。</p>
+      </details>
+      <details>
+        <summary>菜单栏里找不到 LightTab，怎么调设置？</summary>
+        <p>在「应用程序」或启动器里再打开一次正在运行的 LightTab，菜单会出现在鼠标旁边。拖动「面板大小」即可预览 60% 到 180% 的效果。靠近 100% 时会吸附到默认大小，空间不足时会自动缩小以保持单行显示。</p>
+      </details>
+      <details>
+        <summary>如何切换中文和英文？</summary>
+        <p>打开菜单，选择 Language → 简体中文。你也可以在「语言」中选 English 或「跟随系统」。选择立即生效，重启后也会保留。</p>
+      </details>
+      <details>
+        <summary>为什么需要辅助功能权限？</summary>
+        <p>LightTab 用它接管 ⌘Tab、置前窗口和还原最小化的窗口。按键与窗口信息在 Mac 本机处理。只有手动检查更新或开启自动检查时，LightTab 才会连接 GitHub。 <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md#简体中文">阅读隐私说明</a></p>
+      </details>
+      <details>
+        <summary>怎样检查和安装更新？</summary>
+        <p>从菜单选择「检查更新…」。自动检查默认关闭，开启后每 24 小时最多检查一次。发现新版时可以阅读更新日志、跳过此版本或推迟 24 小时再提醒。请从 GitHub 下载新版，退出 LightTab，再替换「应用程序」中的旧版。</p>
+      </details>
+      <details>
+        <summary>怎么恢复系统自带的 ⌘Tab？</summary>
+        <p>在菜单中取消勾选「替换系统 ⌘Tab 切换器」即可。若要卸载，请关闭「登录时自动启动」，退出 LightTab，撤销相关权限，再把应用移到废纸篓。</p>
+      </details>
+    </div>
+  </section>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 LightTab contributors</span>
+      <nav aria-label="项目链接">
+        <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md#简体中文">隐私说明</a>
+        <a href="https://github.com/zccxl/LightTab/blob/main/LICENSE">MIT 许可证</a>
+        <a href="https://github.com/zccxl/LightTab/releases">更新记录</a>
+        <a href="https://github.com/zccxl/LightTab/issues">反馈问题</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>跨桌面切换 Mac 窗口 · LightTab</title>
+  <meta name="description" content="LightTab 会列出其他桌面的全屏窗口，也能找回隐藏或最小化的应用。图标右下角的橙点表示当前桌面看不到这个目标。">
+  <meta name="theme-color" content="#f7faff">
+  <link rel="canonical" href="https://zccxl.github.io/LightTab/guides/spaces/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/guides/spaces/">
+  <link rel="alternate" hreflang="en" href="https://zccxl.github.io/LightTab/en/guides/spaces/">
+  <link rel="alternate" hreflang="x-default" href="https://zccxl.github.io/LightTab/guides/spaces/">
+  <link rel="icon" type="image/png" href="../../images/lighttab.png">
+  <link rel="apple-touch-icon" href="../../images/lighttab.png">
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="LightTab">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:url" content="https://zccxl.github.io/LightTab/guides/spaces/">
+  <meta property="og:title" content="跨桌面切换 Mac 窗口 · LightTab">
+  <meta property="og:description" content="LightTab 会列出其他桌面的全屏窗口，也能找回隐藏或最小化的应用。图标右下角的橙点表示当前桌面看不到这个目标。">
+  <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="跨桌面切换 Mac 窗口 · LightTab">
+  <meta name="twitter:description" content="LightTab 会列出其他桌面的全屏窗口，也能找回隐藏或最小化的应用。图标右下角的橙点表示当前桌面看不到这个目标。">
+  <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
+  <meta name="twitter:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "url": "https://zccxl.github.io/LightTab/guides/spaces/",
+    "inLanguage": "zh-Hans",
+    "description": "LightTab 会列出其他桌面的全屏窗口，也能找回隐藏或最小化的应用。图标右下角的橙点表示当前桌面看不到这个目标。",
+    "image": "https://zccxl.github.io/LightTab/images/share-zh.jpg",
+    "headline": "跨桌面切换 Mac 窗口 · LightTab",
+    "author": {
+      "@type": "Organization",
+      "name": "LightTab contributors",
+      "url": "https://github.com/zccxl/LightTab"
+    }
+  }
+  </script>
+  <script src="../../site.js" defer></script>
+</head>
+<body class="guide">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="topbar wrap">
+    <a class="brand" href="../../"><img src="../../images/lighttab.png" width="48" height="48" alt="">LightTab</a>
+    <nav id="topics" aria-label="站内导航">
+      <a href="../../#guides">使用教程</a>
+      <a href="../../#shortcuts">快捷键</a>
+      <a href="../../#faq">常见问题</a>
+    </nav>
+    <div class="tools">
+      <a class="source" href="https://github.com/zccxl/LightTab" aria-label="GitHub">
+        <img src="../../images/github.png" width="20" height="20" alt=""><span>GitHub</span>
+      </a>
+      <a class="language" rel="alternate" hreflang="en" lang="en" href="../../en/guides/spaces/">
+        <span class="globe" aria-hidden="true"></span>English
+      </a>
+      <button class="toggle" type="button" aria-controls="topics" aria-expanded="false" aria-label="导航菜单" hidden></button>
+    </div>
+  </header>
+  <main class="article" id="main">
+    <a class="back" href="../../#guides">← 使用教程</a>
+    <h1>跨桌面切换 Mac 窗口</h1>
+    <p class="intro">LightTab 会列出其他桌面的全屏窗口，也能找回隐藏或最小化的应用。图标右下角的橙点表示当前桌面看不到这个目标。</p>
+    <figure class="guide-demo">
+      <div class="demo">
+        <div class="switcher" role="radiogroup" aria-label="LightTab 窗口切换演示">
+          <label class="tile">
+            <input type="radio" name="window" aria-label="访达">
+            <span class="icon finder" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">访达</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · 全屏 1" checked>
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · 全屏 1</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="Google Chrome · 全屏 2">
+            <span class="icon chrome" aria-hidden="true"></span>
+            <span class="full" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">Google Chrome · 全屏 2</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="备忘录">
+            <span class="icon notes" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">备忘录</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="window" aria-label="音乐">
+            <span class="icon music" aria-hidden="true"></span>
+            <span class="caption" aria-hidden="true">音乐</span>
+          </label>
+        </div>
+        <div class="controls">
+          <button type="button" class="previous" aria-label="上一个窗口" hidden></button>
+          <span>点选图标，体验切换</span>
+          <button type="button" class="next" aria-label="下一个窗口" hidden></button>
+        </div>
+        <span class="sr-only" aria-live="polite"></span>
+      </div>
+    </figure>
+    <h2>同一个图标上有两种标记</h2>
+    <p>右上角的<strong>双箭头</strong>表示全屏窗口。右下角的<strong>橙点</strong>表示当前桌面看不到它。窗口在另一个桌面、应用已隐藏或窗口最小化，都可能出现橙点。</p>
+    <h2>切到另一个桌面</h2>
+    <ol>
+      <li>把指针移到想显示切换面板的屏幕上。</li>
+      <li>按住 ⌘ 再按 Tab。继续按 Tab 或用左右方向键，选中带橙点的目标。</li>
+      <li>松开 ⌘ 或按回车。LightTab 会前往目标所在的桌面，必要时还原窗口。按 Esc 可以取消。</li>
+    </ol>
+    <h2>为什么有时第二次快切没反应？</h2>
+    <p>在 macOS 切换桌面的动画期间，系统偶尔会忽略第二次快速切换。可以等桌面停稳再按，或持续按住 ⌘，在滑动结束后再松开。</p>
+    <h2>找不到目标时</h2>
+    <p>确认应用有实际打开的窗口。关闭最后一个窗口后，应用可能仍在运行，但会从面板中消失。普通窗口按应用分组，只有全屏窗口单独列出。</p>
+    <p>如果按键完全无效，请<a href="../../guides/install/#permissions">检查辅助功能授权和菜单开关</a>。</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/zccxl/LightTab/releases/download/v1.7.0/LightTab-1.7.0.dmg"><span class="download" aria-hidden="true"></span>免费下载 Mac 版</a>
+      <a class="button secondary" href="../../guides/install/">安装指南 <span aria-hidden="true">→</span></a>
+    </div>
+    <p class="compatibility">v1.7.0 · macOS 13+ · Apple 芯片 · 自签名，未经 Apple 公证</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 LightTab contributors</span>
+      <nav aria-label="项目链接">
+        <a href="https://github.com/zccxl/LightTab/blob/main/PRIVACY.md#简体中文">隐私说明</a>
+        <a href="https://github.com/zccxl/LightTab/blob/main/LICENSE">MIT 许可证</a>
+        <a href="https://github.com/zccxl/LightTab/releases">更新记录</a>
+        <a href="https://github.com/zccxl/LightTab/issues">反馈问题</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
