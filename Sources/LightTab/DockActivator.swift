@@ -8,6 +8,11 @@ enum DockActivator {
     /// AX 是跨进程同步调用，放到后台队列，不占用处理键盘事件的主线程
     private static let queue = DispatchQueue(label: "com.zxl.LightTab.dock", qos: .userInteractive)
     private static var request = 0
+    private static let recentItems: NSCache<NSString, AXUIElement> = {
+        let items = NSCache<NSString, AXUIElement>()
+        items.countLimit = 16
+        return items
+    }()
 
     /// Dock 按钮只能定位应用。同一应用的不同桌面或同一路径多开时，先激活进程，再让目标窗口成为主窗口。
     static func activate(_ entry: AppEntry) {
@@ -80,6 +85,11 @@ enum DockActivator {
             if let item = item(for: app) {
                 AXUIElementSetMessagingTimeout(item, 2)
                 pressed = AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+                // 缓存的元素下次还要读取属性，长超时只用于本次按下。
+                AXUIElementSetMessagingTimeout(item, 0)
+                if !pressed, let url = app.bundleURL {
+                    recentItems.removeObject(forKey: canonicalPath(url) as NSString)
+                }
             }
             DispatchQueue.main.async { completion(pressed) }
         }
@@ -88,9 +98,20 @@ enum DockActivator {
     /// 按应用包路径匹配。名字不可靠：按前缀比会把 QQ 认成 QQ音乐；
     /// VS Code 在 Dock 上叫 “Visual Studio Code”、进程名却是 “Code”，根本对不上。
     static func item(for app: NSRunningApplication) -> AXUIElement? {
+        let path = app.bundleURL.map(canonicalPath)
+        func matches(_ item: AXUIElement) -> Bool {
+            guard let path else { return false }
+            return attribute(item, "AXURL", as: URL.self).map(canonicalPath) == path
+        }
+
+        // Dock 重排、重启后旧元素可能失效。每次都重新核对路径，失败时再遍历当前列表。
+        if let path, let cached = recentItems.object(forKey: path as NSString) {
+            if matches(cached) { return cached }
+            recentItems.removeObject(forKey: path as NSString)
+        }
         let items = dockItems()
-        if let path = app.bundleURL.map(canonicalPath),
-           let match = items.first(where: { attribute($0, "AXURL", as: URL.self).map(canonicalPath) == path }) {
+        if let path, let match = items.first(where: matches) {
+            recentItems.setObject(match, forKey: path as NSString)
             return match
         }
         // 运行期间应用被移动过时路径会对不上，退而求其次：名字完全相同且正在运行
@@ -104,6 +125,13 @@ enum DockActivator {
     private static func canonicalPath(_ url: URL) -> String {
         url.resolvingSymlinksInPath().standardizedFileURL.path
     }
+
+    #if TESTING
+    static func testCacheItem(_ item: AXUIElement, for app: NSRunningApplication) {
+        guard let url = app.bundleURL else { return }
+        recentItems.setObject(item, forKey: canonicalPath(url) as NSString)
+    }
+    #endif
 
     private static func dockItems() -> [AXUIElement] {
         guard let pid = dockPid() else { return [] }

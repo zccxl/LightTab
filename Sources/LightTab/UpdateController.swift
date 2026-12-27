@@ -31,7 +31,7 @@ final class UpdateController {
     var present: ((Presentation) -> Void)?
 
     init(defaults: UserDefaults = .standard,
-         installed: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.7.0",
+         installed: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.7.1",
          fetch: @escaping () async throws -> UpdateRelease = UpdateRelease.fetch) {
         self.defaults = defaults
         self.installed = installed

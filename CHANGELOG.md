@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1 · Build 12
+
+- Read window properties directly from the macOS window list to reduce
+  the time spent preparing the Command-Tab switcher.
+- Reuse recently matched Dock items when switching between apps. LightTab
+  checks the app path on each switch and looks up the item again if the
+  cached reference is invalid or points to another app.
+
 ## 1.7.0 · Build 11
 
 - The menu, full-screen labels, slider, permission guide and update window

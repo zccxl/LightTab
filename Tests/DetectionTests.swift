@@ -84,6 +84,12 @@ func testDetection() {
     check("Dock 图标：不会认成名字开头相同的另一个应用（QQ 与 QQ音乐）", dockTitle(plain) == "LTPlain", dockTitle(plain) ?? "没找到")
     check("Dock 图标：应用名和 Dock 上的名字对不上也能找到（VS Code）",
           dockTitle(renamed) == "LTPlain Studio Code", dockTitle(renamed) ?? "没找到")
+    if let wrongItem = DockActivator.item(for: renamed.process) {
+        DockActivator.testCacheItem(wrongItem, for: plain.process)
+        check("Dock 缓存指向另一个应用时，重新按路径定位", dockTitle(plain) == "LTPlain")
+    }
+    DockActivator.testCacheItem(AXUIElementCreateSystemWide(), for: plain.process)
+    check("旧 Dock 元素读不到路径时，重新查找图标", dockTitle(plain) == "LTPlain")
     let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }
     let missing = running.filter { DockActivator.item(for: $0) == nil && !$0.isTerminated }.map { $0.localizedName ?? "?" }
     check("Dock 图标：正在运行的 \(running.count) 个应用全都能找到", missing.isEmpty, "找不到 \(missing)")

@@ -94,22 +94,23 @@ final class MRU {
 enum AppEnumerator {
     /// 一次 .optionAll 快照：包含所有桌面和全屏 Space 上的窗口，以及最小化、隐藏的窗口
     static func allWindows() -> [WindowRecord] {
-        guard let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        // 直接读取系统字典里的几个字段，避免把每个窗口及其 bounds 全量桥接成 Swift 字典。
+        guard let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [NSDictionary] else { return [] }
         var out: [WindowRecord] = []
         out.reserveCapacity(list.count / 2)
         for w in list {
             // 先按层级跳过 Dock/菜单条/悬浮提示等，避免为垃圾窗口做字典解析
-            guard let layer = (w[kCGWindowLayer as String] as? NSNumber)?.intValue, (0...8).contains(layer) else { continue }
+            guard let layer = (w[kCGWindowLayer] as? NSNumber)?.intValue, (0...8).contains(layer) else { continue }
             // 完全透明的窗口用户看不见，不算
-            guard (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0 else { continue }
-            let bounds = w[kCGWindowBounds as String] as? [String: Any]
+            guard (w[kCGWindowAlpha] as? NSNumber)?.doubleValue ?? 1 > 0 else { continue }
+            let bounds = w[kCGWindowBounds] as? NSDictionary
             out.append(WindowRecord(
-                pid: (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0,
+                pid: (w[kCGWindowOwnerPID] as? NSNumber)?.int32Value ?? 0,
                 layer: layer,
                 width: (bounds?["Width"] as? NSNumber)?.doubleValue ?? 0,
                 height: (bounds?["Height"] as? NSNumber)?.doubleValue ?? 0,
-                onscreen: (w[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false,
-                number: (w[kCGWindowNumber as String] as? NSNumber)?.intValue ?? 0))
+                onscreen: (w[kCGWindowIsOnscreen] as? NSNumber)?.boolValue ?? false,
+                number: (w[kCGWindowNumber] as? NSNumber)?.intValue ?? 0))
         }
         return out
     }
@@ -145,6 +146,7 @@ enum AppEnumerator {
             let visible = validated(snapshot?.visible, against: all)
             let candidates = Dictionary(grouping: all, by: \.pid)
             let ranks = Dictionary(all.enumerated().map { ($1.number, $0) }, uniquingKeysWith: min)
+            // 主循环更新后，遍历整个工作区比按候选 PID 查更慢。只在单独查询失败时构建索引。
             lazy var running = Dictionary(NSWorkspace.shared.runningApplications.map { ($0.processIdentifier, $0) },
                                           uniquingKeysWith: { first, _ in first })
             var apps: [pid_t: NSRunningApplication] = [:]

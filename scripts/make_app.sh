@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-VERSION="1.7.0"
-BUILD="11"
+VERSION="1.7.1"
+BUILD="12"
 APP_DIR=dist/LightTab.app
 
 if [[ "$(uname -m)" != arm64 ]]; then
