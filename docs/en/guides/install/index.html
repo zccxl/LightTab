@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Install LightTab on macOS and enable Accessibility</title>
-  <meta name="description" content="Verify the LightTab download, open the self-signed Mac app and grant Accessibility access for Command-Tab. Requires Apple silicon and macOS 13 or later.">
+  <title>Install LightTab on macOS and set up permissions</title>
+  <meta name="description" content="Verify the LightTab download, open the self-signed Mac app and set up permissions for Command-Tab. Requires Apple silicon and macOS 13 or later.">
   <meta name="theme-color" content="#f7faff">
   <link rel="canonical" href="https://zccxl.github.io/LightTab/en/guides/install/">
   <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/guides/install/">
@@ -18,15 +18,15 @@
   <meta property="og:site_name" content="LightTab">
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://zccxl.github.io/LightTab/en/guides/install/">
-  <meta property="og:title" content="Install LightTab on macOS and enable Accessibility">
-  <meta property="og:description" content="Verify the LightTab download, open the self-signed Mac app and grant Accessibility access for Command-Tab. Requires Apple silicon and macOS 13 or later.">
+  <meta property="og:title" content="Install LightTab on macOS and set up permissions">
+  <meta property="og:description" content="Verify the LightTab download, open the self-signed Mac app and set up permissions for Command-Tab. Requires Apple silicon and macOS 13 or later.">
   <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-en.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="LightTab showing regular Chrome windows and two full-screen windows">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Install LightTab on macOS and enable Accessibility">
-  <meta name="twitter:description" content="Verify the LightTab download, open the self-signed Mac app and grant Accessibility access for Command-Tab. Requires Apple silicon and macOS 13 or later.">
+  <meta name="twitter:title" content="Install LightTab on macOS and set up permissions">
+  <meta name="twitter:description" content="Verify the LightTab download, open the self-signed Mac app and set up permissions for Command-Tab. Requires Apple silicon and macOS 13 or later.">
   <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-en.jpg">
   <meta name="twitter:image:alt" content="LightTab showing regular Chrome windows and two full-screen windows">
   <script type="application/ld+json">
@@ -35,9 +35,9 @@
     "@type": "Article",
     "url": "https://zccxl.github.io/LightTab/en/guides/install/",
     "inLanguage": "en",
-    "description": "Verify the LightTab download, open the self-signed Mac app and grant Accessibility access for Command-Tab. Requires Apple silicon and macOS 13 or later.",
+    "description": "Verify the LightTab download, open the self-signed Mac app and set up permissions for Command-Tab. Requires Apple silicon and macOS 13 or later.",
     "image": "https://zccxl.github.io/LightTab/images/share-en.jpg",
-    "headline": "Install LightTab on macOS and enable Accessibility",
+    "headline": "Install LightTab on macOS and set up permissions",
     "author": {
       "@type": "Organization",
       "name": "LightTab contributors",
@@ -69,7 +69,7 @@
   <main class="article" id="main">
     <a class="back" href="../../#guides">← All guides</a>
     <h1>Install LightTab and grant access</h1>
-    <p class="intro">LightTab runs on Apple silicon Macs with macOS 13 or later. The build is self-signed and has no Apple notarization. Follow these steps to verify your download and enable Accessibility.</p>
+    <p class="intro">LightTab runs on Apple silicon Macs with macOS 13 or later. The build is self-signed and has no Apple notarization. Follow these steps to verify your download and set up permissions.</p>
     <figure class="permission">
       <img src="../../../images/permissions-en.png" alt="LightTab Permissions showing Accessibility granted" width="480" height="218">
     </figure>
@@ -79,13 +79,13 @@
     <p>Check that the filename matches and the result is OK. Open the DMG, drag LightTab to Applications, then open it from there.</p>
     <h2>If macOS cannot verify the developer</h2>
     <p>Once you trust the source and have verified the file, try opening the app once. Go to System Settings → Privacy &amp; Security, find LightTab, choose Open Anyway and confirm. If macOS reports malware or damage, stop and check the download. <a href="https://support.apple.com/en-us/102445">Apple’s guide</a></p>
-    <h2 id="permissions">Enable Accessibility</h2>
+    <h2 id="permissions">Allow window switching</h2>
     <ol>
-      <li>Open System Settings → Privacy &amp; Security → Accessibility and turn on LightTab.</li>
-      <li>When LightTab says it’s ready, hold ⌘ and press Tab. Enable Input Monitoring only if the setup window asks for it.</li>
+      <li>Open System Settings → Privacy &amp; Security. On macOS 27.3 or later, select LightTab in System &amp; App Protection Override. Choose Apps limits access to the apps you select. To switch globally, review the system prompt and allow control of all apps if you agree. On earlier versions, follow the prompt for Accessibility or Device Control and Data Access.</li>
+      <li>Hold ⌘ and press Tab. When the panel appears, press Esc to cancel. Enable Input Monitoring only if the setup window asks for it.</li>
       <li>If the system switcher appears, check Replace the System ⌘Tab Switcher in the menu. A dash means the setting is on but access is still pending.</li>
     </ol>
-    <p>If access stops working after an upgrade, quit LightTab, turn its Accessibility switch off and back on, then reopen it. If necessary, remove the old entry and add the installed copy again.</p>
+    <p>If access stops working after an upgrade, quit LightTab, review its permissions in Privacy &amp; Security and reopen it from Applications to follow the setup prompt.</p>
     <h2>Settings and updates</h2>
     <p>Click the menu bar icon or open the running app again. Use Language to select English or Simplified Chinese and Panel Size to resize the switcher. Choose Check for Updates… for the latest stable release. Quit the running copy before replacing it in Applications.</p>
     <div class="actions">

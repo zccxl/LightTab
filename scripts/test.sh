@@ -1,11 +1,11 @@
 #!/bin/bash
 # 回归测试：用真实进程的假应用检查切换逻辑，不碰你正在用的应用。
-#   ./scripts/test.sh            常规测试，不抢焦点，边用电脑边跑也没关系
+#   ./scripts/test.sh            常规测试，会启动测试应用并短暂接管 ⌘Tab
 #   ./scripts/test.sh --full     再加真实跳转、跨桌面跳转，以及已安装版本的端到端检查
 #                                （等你停手几秒才跑，会短暂抢焦点、动一下鼠标、切换几次内建屏的桌面）
 #   ./scripts/test.sh shots      把面板和权限窗口的各种状态截成图，肉眼检查样式
 #   ./scripts/test.sh hang jump  只跑指定的组：switching actions size detection app memory hang jump spaces live shots
-#   ./scripts/test.sh logic      纯逻辑测试，其余组需要终端的「辅助功能」权限
+#   ./scripts/test.sh logic      纯逻辑测试，其余组需要终端有控制其他应用的权限
 set -uo pipefail
 cd "$(dirname "$0")/.."
 

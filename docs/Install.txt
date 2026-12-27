@@ -1,4 +1,4 @@
-LightTab 1.7.1
+LightTab 1.9.0
 Apple silicon · macOS 13 or later · English and Simplified Chinese
 
 Install
@@ -13,7 +13,13 @@ First launch
     If macOS reports damage or malware, stop and check the download.
 
 Permissions
-    In Privacy & Security, enable Accessibility for LightTab.
+    In System Settings → Privacy & Security, select LightTab.
+    On macOS 27.3 or later, open System & App Protection Override.
+    Choose Apps limits control to the selected apps. To switch globally,
+    review the system prompt and allow control of all apps if you agree.
+    On earlier versions, follow the prompt for Accessibility or
+    Device Control and Data Access.
+    Hold ⌘ and press Tab to verify the shortcut. Press Esc to cancel.
     Enable Input Monitoring only if the setup window asks for it.
     If an update stops responding to ⌘Tab, quit LightTab, review these
     permissions and reopen it. A new signature may require a new grant.
@@ -21,9 +27,21 @@ Permissions
 Switch
     Tap ⌘Tab to jump back. Hold ⌘ and press Tab to see the list.
     Shift-Tab moves back. Release ⌘ to switch or press Esc to cancel.
-    Diagonal arrows mark full-screen windows. An orange dot means
-    the target has no visible window in the current view.
-    With the panel visible, ⌘Q quits and ⌘H hides the entire selected app.
+    Hold ⌘ and press ↓ on an app to show its regular windows. Use Tab
+    or the left and right arrows to choose one. Press ↑ to return.
+    Releasing ⌘ while the list loads cancels the switch.
+    Visible windows come first and show their size. Numbers apply only
+    to this window list.
+    Diagonal arrows mark full-screen windows. From the Space showing
+    the panel, ‹1 means one Space left and 2› means two Spaces right.
+    A small monitor marks a full-screen window on another display.
+    A gray ring means the app is hidden. A gray dash means every
+    window in the group is minimized. Small icons and unknown locations
+    use an orange dot. Select the item to see any available direction.
+    With VoiceOver on, pause on an item to hear its name, available
+    location or state, and position in the list.
+    In the app list, ⌘Q quits and ⌘H hides the entire selected app.
+    Both shortcuts pause in the window list.
 
 Settings and removal
     Click the menu bar icon or open LightTab again to show its menu.

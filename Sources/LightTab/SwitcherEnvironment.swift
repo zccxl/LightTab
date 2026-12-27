@@ -3,15 +3,26 @@ import AppKit
 /// 切换器需要向系统要的几样东西。正式运行用 `live`；
 /// 回归测试（Tests/）换成假的，才能在不碰真实应用、不抢焦点的情况下检查切换逻辑
 struct SwitcherEnvironment {
-    /// 有窗口的应用，按最近使用排序
-    var apps: (MRU, @escaping ([AppEntry]) -> Void) -> Void
+    /// 返回原始快照，由仍然有效的切换请求在主线程排序。
+    var apps: (@escaping ([AppEntry]) -> Void) -> Void
+    var windows: (NSRunningApplication, @escaping ([AppEntry]) -> Void) -> DispatchWorkItem? = AppEnumerator.requestWindows
     var frontmostPid: () -> pid_t?
     var isCommandHeld: () -> Bool
     var mouseLocation: () -> NSPoint
     /// 面板弹在哪块屏幕
     var screen: () -> NSScreen?
     /// 把应用切到前台
-    var activate: (AppEntry) -> Void
+    var activate: (AppEntry, @escaping (Bool) -> Void) -> Void
+    var cancelActivation: () -> Void = DockActivator.Request.cancel
+    var voiceOverEnabled: () -> Bool = { NSWorkspace.shared.isVoiceOverEnabled }
+    var announce: (String) -> Void = { message in
+        #if !TESTING
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: message,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+        #endif
+    }
     /// 不允许用 ⌘Q 退出的应用
     var neverQuit: Set<String>
 

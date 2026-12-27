@@ -23,9 +23,23 @@ struct AppEntry {
     /// Zero denotes a single full-screen window. Multiple windows are numbered from one.
     var fullScreenIndex: Int?
     var frontRank = Int.max
+    var multipleInstances = false
+    var position: SpaceProbe.Position?
+    var isHidden = false
+    var isMinimized = false
+    // 展开期间的序号和尺寸只能用于展示。跳转使用 targetWindow，历史仍按应用分组。
+    struct WindowChoice {
+        let index: Int
+        let width: Double
+        let height: Double
+    }
+    var choice: WindowChoice?
+    /// 窗口确实在另一个普通空间时，供 Dock 跳转后核对。隐藏和最小化不参与。
+    var otherSpaceWindow: Int?
 
     var displayName: String {
         let name = app.localizedName ?? "?"
+        if let choice { return name + " · " + L10n.text("window.item", choice.index) }
         guard let fullScreenIndex else { return name }
         let label = L10n.text("window.full")
         return fullScreenIndex == 0 ? "\(name) · \(label)" : "\(name) · \(label) \(fullScreenIndex)"
@@ -44,16 +58,20 @@ struct AppEntry {
 /// 普通窗口共享一个历史位置，每个全屏窗口独立参与最近使用排序。
 final class MRU {
     private var recent: [AppEntry.ID] = []
+    private var missing = Set<AppEntry.ID>()
     private var observers: [NSObjectProtocol] = []
 
-    init() {
+    init(observeWorkspace: Bool = true) {
+        guard observeWorkspace else { return }
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
         recent = apps.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
             .map { AppEntry.ID(pid: $0.processIdentifier, fullScreenWindow: nil) }
         if let active = NSWorkspace.shared.frontmostApplication { touch(active.processIdentifier) }
         observe(NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.touch($0) }
         observe(NSWorkspace.didTerminateApplicationNotification) { [weak self] pid in
-            self?.recent.removeAll { $0.pid == pid }
+            guard let self else { return }
+            self.recent.removeAll { $0.pid == pid }
+            self.missing = self.missing.filter { $0.pid != pid }
         }
     }
 
@@ -74,20 +92,47 @@ final class MRU {
     }
 
     func touch(_ id: AppEntry.ID) {
+        missing.remove(id)
         recent.removeAll { $0 == id }
         recent.insert(id, at: 0)
     }
 
-    func sort(_ entries: inout [AppEntry]) {
-        // 同一应用内切换全屏不会总有应用激活通知，用快照里最靠前的可见窗口校准。
+    /// 预览和过期查询不能写历史。一个窗口连续两次缺席才清理，容忍 Space 切换中的残缺快照。
+    func recordFront(_ current: AppEntry.ID?, in entries: [AppEntry]) {
         let ids = Set(entries.map(\.id))
-        let front = recent.first?.pid
-        recent.removeAll { $0.fullScreenWindow != nil && !ids.contains($0) }
-        if let current = entries.filter({ $0.id.pid == front }).min(by: { $0.frontRank < $1.frontRank }) {
-            touch(current.id)
+        let absent = Set(recent.filter { $0.fullScreenWindow != nil && !ids.contains($0) })
+        let expired = absent.intersection(missing)
+        if !expired.isEmpty {
+            let groups = Dictionary(grouping: ids, by: { $0.pid })
+            var seen = Set<AppEntry.ID>()
+            recent = recent.compactMap { id in
+                var retained = id
+                if expired.contains(id) {
+                    guard let group = groups[id.pid], group.count == 1 else { return nil }
+                    retained = group[0]
+                }
+                return seen.insert(retained).inserted ? retained : nil
+            }
         }
-        let ranks = Dictionary(uniqueKeysWithValues: recent.enumerated().map { ($1, $0) })
-        entries.sort { (ranks[$0.id] ?? Int.max) < (ranks[$1.id] ?? Int.max) }
+        missing = absent.subtracting(expired)
+        if let current, ids.contains(current) { touch(current) }
+    }
+
+    /// 一个应用只有一个目标时，进出全屏沿用它在历史中的最近位置。
+    /// 多目标保留各自的窗口身份。仅无历史的条目需要按名称兜底。
+    func sort(_ entries: inout [AppEntry]) {
+        let groups = Dictionary(grouping: entries, by: { $0.id.pid })
+        var ranks: [AppEntry.ID: Int] = [:]
+        for (index, id) in recent.enumerated() {
+            guard let group = groups[id.pid] else { continue }
+            let target = group.count == 1 ? group[0].id : id
+            if ranks[target] == nil { ranks[target] = index }
+        }
+        entries.sort {
+            let a = ranks[$0.id], b = ranks[$1.id]
+            if a == nil && b == nil { return ($0.app.localizedName ?? "") < ($1.app.localizedName ?? "") }
+            return (a ?? Int.max) < (b ?? Int.max)
+        }
     }
 }
 
@@ -127,19 +172,76 @@ enum AppEnumerator {
     /// 普通切换把 AX 等待放到后台。快照生成期间的松键和取消由控制器处理。
     private static let queue = DispatchQueue(label: "com.zxl.LightTab.windows", qos: .userInteractive)
 
-    static func request(_ mru: MRU, completion: @escaping ([AppEntry]) -> Void) {
+    static func request(completion: @escaping ([AppEntry]) -> Void) {
         let pid = getpid()
         queue.async {
-            let snapshot = appsWithWindows(mru: nil, excludePid: pid)
+            let snapshot = scan(excludePid: pid)
             DispatchQueue.main.async {
-                var entries = snapshot.filter { !$0.app.isTerminated }
-                mru.sort(&entries)
-                completion(entries)
+                completion(snapshot.filter { !$0.app.isTerminated })
             }
         }
     }
 
+    // 按 ↓ 才为选定的进程重查普通窗口。慢应用的 AX 请求不能挡住下一次 ⌘Tab。
+    private static let windowQueue = DispatchQueue(label: "LightTab.windowChoices", qos: .userInitiated)
+
+    static func requestWindows(of app: NSRunningApplication,
+                               completion: @escaping ([AppEntry]) -> Void) -> DispatchWorkItem? {
+        let work = DispatchWorkItem {
+            let choices = autoreleasepool { () -> [AppEntry] in
+                guard !app.isTerminated else { return [] }
+                let pid = app.processIdentifier
+                let windows = allWindows().filter { $0.pid == pid }
+                guard let snapshot = SpaceProbe.snapshot() else { return [] }
+                return ordinaryWindows(of: app, windows: windows, snapshot: snapshot, hidden: app.isHidden) {
+                    StowedWindows.windowNumbers(pid: pid, candidates: $0)
+                }
+            }
+            DispatchQueue.main.async { completion(app.isTerminated ? [] : choices) }
+        }
+        windowQueue.async(execute: work)
+        return work
+    }
+
+    /// 同一应用可以同时有可见、最小化及其他空间上的普通窗口。只为存疑的窗口核验 AX。
+    static func ordinaryWindows(of app: NSRunningApplication, windows: [WindowRecord],
+                                snapshot: SpaceProbe.Snapshot, hidden: Bool,
+                                verify: (Set<Int>) -> StowedWindows.Answer?) -> [AppEntry] {
+        guard let members = snapshot.onFullScreenSpaces else { return [] }
+        let (ordinary, _) = split(windows, snapshot: snapshot)
+        var seen = Set<Int>()
+        let candidates = ordinary.filter {
+            $0.pid == app.processIdentifier && $0.number > 0 && $0.layer == 0
+                && $0.width >= 40 && $0.height >= 40 && $0.width.isFinite && $0.height.isFinite
+                && !members.contains($0.number) && seen.insert($0.number).inserted
+        }
+        func known(_ window: WindowRecord) -> Bool {
+            window.onscreen || (qualifies(window) && snapshot.visible.contains(window.number))
+        }
+        let unknown = Set(candidates.filter { !known($0) }.map(\.number))
+        let answer = unknown.isEmpty ? nil : verify(unknown)
+        let confirmed = candidates.filter { known($0) || answer?.numbers.contains($0.number) == true }
+        // 保留系统窗口前后顺序，当前可见的优先。序号在这一轮展开期间固定。
+        let ordered = confirmed.filter(\.onscreen) + confirmed.filter { !$0.onscreen }
+        return ordered.enumerated().map { index, window in
+            AppEntry(app: app, windowCount: 1, onscreenCount: window.onscreen ? 1 : 0,
+                     targetWindow: window.number, isHidden: hidden,
+                     isMinimized: answer?.minimized.contains(window.number) == true,
+                     choice: .init(index: index + 1, width: window.width, height: window.height))
+        }
+    }
+
     static func appsWithWindows(mru: MRU?, excludePid: pid_t) -> [AppEntry] {
+        var entries = scan(excludePid: excludePid)
+        if let mru {
+            mru.sort(&entries)
+        } else {
+            entries.sort { ($0.app.localizedName ?? "") < ($1.app.localizedName ?? "") }
+        }
+        return entries
+    }
+
+    static func scan(excludePid: pid_t) -> [AppEntry] {
         autoreleasepool {
             let all = allWindows().filter { $0.pid != excludePid && $0.width >= 40 && $0.height >= 40 }
             let snapshot = SpaceProbe.snapshot()
@@ -167,10 +269,11 @@ enum AppEnumerator {
                     if !possible.isEmpty { uncertain[pid] = possible }
                 }
             }
-            let confirmed = StowedWindows.check(uncertain)
+            let hidden = Set(uncertain.keys.filter { apps[$0]?.isHidden == true })
+            let confirmed = StowedWindows.shared.check(uncertain, hidden: hidden)
             for (pid, candidates) in uncertain {
-                if let ids = confirmed[pid] {
-                    regular[pid] = candidates.filter { ids.contains($0.number) }
+                if let answer = confirmed[pid] {
+                    regular[pid] = candidates.filter { answer.numbers.contains($0.number) }
                 } else if full[pid] == nil {
                     // 首次查询就超时，保留尺寸合格的普通窗口，避免漏掉刚刚最小化的应用。
                     regular[pid] = candidates.filter { $0.layer == 0 && qualifies($0) }
@@ -182,35 +285,58 @@ enum AppEnumerator {
             for (pid, app) in apps {
                 let normal = regular[pid] ?? []
                 let separated = full[pid] ?? []
-                if let top = normal.first(where: \.onscreen) ?? normal.first {
-                    let multi = app.bundleURL.map { (paths[$0]?.count ?? 0) > 1 } ?? false
+                let multi = app.bundleURL.map { (paths[$0]?.count ?? 0) > 1 } ?? false
+                let offscreen = !normal.isEmpty && !normal.contains(where: \.onscreen)
+                let isHidden = uncertain[pid] != nil ? hidden.contains(pid) : (offscreen || !separated.isEmpty) && app.isHidden
+                let focused = focusedTarget(regular: normal, full: separated, active: app.isActive) {
+                    WindowAccess.focusedNumber(pid: pid)
+                }
+                func frontRank(_ window: WindowRecord) -> Int {
+                    guard window.onscreen else { return Int.max }
+                    return window.number == focused ? -1 : (ranks[window.number] ?? Int.max)
+                }
+                if let top = normal.first(where: { $0.number == focused }) ?? normal.first(where: \.onscreen) ?? normal.first {
                     entries.append(AppEntry(app: app, windowCount: normal.count,
                                             onscreenCount: normal.filter(\.onscreen).count,
                                             targetWindow: multi || !separated.isEmpty ? top.number : nil,
-                                            frontRank: top.onscreen ? ranks[top.number] ?? Int.max : Int.max))
+                                            frontRank: frontRank(top), multipleInstances: multi,
+                                            isHidden: isHidden, isMinimized: confirmed[pid]?.allMinimized == true,
+                                            otherSpaceWindow: offscreen && !isHidden && visible?.contains(top.number) == true
+                                                ? top.number : nil))
                 }
                 for (i, window) in separated.enumerated() {
                     entries.append(AppEntry(app: app, windowCount: 1, onscreenCount: window.onscreen ? 1 : 0,
                                             targetWindow: window.number, fullScreenIndex: separated.count == 1 ? 0 : i + 1,
-                                            frontRank: window.onscreen ? ranks[window.number] ?? Int.max : Int.max))
+                                            frontRank: frontRank(window), multipleInstances: multi,
+                                            position: snapshot?.positions[window.number], isHidden: isHidden))
                 }
-            }
-            if let mru {
-                mru.sort(&entries)
-            } else {
-                entries.sort { ($0.app.localizedName ?? "") < ($1.app.localizedName ?? "") }
             }
             return entries
         }
+    }
+
+    /// 仅在同一前台应用有多个目标同时可见时核对焦点（例如分屏或双屏）。
+    static func focusedTarget(regular: [WindowRecord], full: [WindowRecord],
+                              active: @autoclosure () -> Bool, read: () -> Int?) -> Int? {
+        guard !full.isEmpty else { return nil }
+        let visible = full.filter(\.onscreen)
+        guard !visible.isEmpty, visible.count > 1 || regular.contains(where: \.onscreen),
+              active(), let number = read() else { return nil }
+        guard visible.contains(where: { $0.number == number })
+                || regular.contains(where: { $0.onscreen && $0.number == number }) else { return nil }
+        return number
     }
 
     static func split(_ windows: [WindowRecord], snapshot: SpaceProbe.Snapshot?) -> ([WindowRecord], [WindowRecord]) {
         guard let snapshot else { return (windows, []) }
         let full = snapshot.fullScreenWindows.compactMap { id in windows.first { $0.number == id } }
         guard !full.isEmpty else { return (windows, []) }
+        // 成员查询失败或与主窗口清单矛盾时，无法区分全屏工具栏和普通窗口。
+        guard let members = snapshot.onFullScreenSpaces,
+              full.allSatisfy({ members.contains($0.number) }) else { return ([], full) }
         // Chrome 将全屏工具栏也登记为普通层窗口，不能用它代表另一个桌面的普通窗口。
         let regular = windows.filter {
-            !snapshot.onFullScreenSpaces.contains($0.number) && !snapshot.fullScreenWindows.contains($0.number)
+            !members.contains($0.number)
         }
         return (regular, full)
     }

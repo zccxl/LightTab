@@ -24,8 +24,9 @@ guard let name = CommandLine.arguments.dropFirst().first, let run = groups[name]
     print("用法：lighttab-tests <logic|\(groups.keys.sorted().joined(separator: "|"))>")
     exit(64)
 }
-guard AXIsProcessTrusted() else {
-    skip("运行测试的终端没有「辅助功能」权限，到 系统设置 → 隐私与安全性 → 辅助功能 里打开后再跑")
+guard Permissions.axOK else {
+    let pane = Permissions.scopedAccess ? "系统与App保护覆盖" : "辅助功能"
+    skip("运行测试的终端缺少权限，请先检查「系统设置 → 隐私与安全性 → \(pane)」")
 }
 run()
 finish()

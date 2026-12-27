@@ -1,7 +1,7 @@
 import AppKit
 
 /// 检查已安装、正在运行的 LightTab，发送的是真实的按键：先按住 ⌘Tab 看面板有没有弹出来，按 Esc 取消；
-/// 再快速点两次，在两个假应用之间来回跳。不会跳到用户自己的应用。
+/// 再在两个假应用之间快速来回切换，检查单次松键的延迟和独立双击的最终焦点。
 /// 最后打开菜单，用真实的鼠标拖一下“面板大小”，测完恢复用户原来的大小和鼠标位置
 func testLive() {
     guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == "com.zxl.LightTab" }),
@@ -21,7 +21,7 @@ func testLive() {
     var taps = [CGEventTapInformation](repeating: .init(), count: Int(count))
     CGGetEventTapList(count, &taps, &count)
     guard taps.contains(where: { $0.tappingProcess == pid && $0.enabled && $0.options == .defaultTap }) else {
-        return check("正在拦截 ⌘Tab", false, "没有拦截：菜单里可能关闭了替换，或者缺少「辅助功能」权限")
+        return check("正在拦截 ⌘Tab", false, "没有拦截：菜单里可能关闭了替换，或者缺少控制其他应用的权限")
     }
     check("正在拦截 ⌘Tab", true)
 
@@ -62,19 +62,49 @@ func testLive() {
         waitUntil(2) { front == app.pid }
         spin(0.3)
     }
-    for target in [one, two] {
+    func quickTap(held: useconds_t) {
         post(command, down: true, .maskCommand)
-        usleep(20_000)
         post(tab, down: true, .maskCommand)
         post(tab, down: false, .maskCommand)
-        usleep(50_000)
+        usleep(held)
         post(command, down: false, [])
-        var flashed = false
-        let took = milliseconds { waitUntil(1) { flashed = flashed || panelShown; return front == target.pid } }
-        waitUntil(0.4) { flashed = flashed || panelShown; return false }
-        check("快速点一下真实的 ⌘Tab：\(Int(took)) 毫秒跳到上一个应用，没有弹出面板", front == target.pid && !flashed,
-              "前台是 \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")，弹出过面板 \(flashed)")
     }
+    var times: [Double] = []
+    var flashed = false
+    for index in 0..<20 {
+        let source = index.isMultiple(of: 2) ? two : one
+        let target = index.isMultiple(of: 2) ? one : two
+        guard front == source.pid, target.isRunning else { break }
+        quickTap(held: 50_000)
+        let elapsed = milliseconds {
+            let deadline = Date().addingTimeInterval(1)
+            while front != target.pid && Date() < deadline {
+                if !flashed { flashed = panelShown }
+                spin(0.002)
+            }
+        }
+        waitUntil(0.09) { flashed = flashed || panelShown; return false }
+        guard front == target.pid else { break }
+        times.append(elapsed)
+    }
+    check("同桌面真实快切 \(times.count)/20 次到达目标，面板未闪现", times.count == 20 && !flashed)
+    if !times.isEmpty {
+        let sorted = times.sorted(), p95 = Int(ceil(Double(times.count) * 0.95)) - 1
+        note(String(format: "松键到前台 P50 %.1f 毫秒，P95 %.1f 毫秒，最慢 %.1f 毫秒",
+                    sorted[times.count / 2], sorted[p95], sorted.last!))
+    }
+    let gaps: [useconds_t] = [0, 5_000, 12_000, 25_000, 50_000, 80_000]
+    var returned = 0
+    for gap in gaps {
+        guard front == two.pid, one.isRunning, times.count == 20 else { break }
+        quickTap(held: 5_000)
+        usleep(gap)
+        quickTap(held: 5_000)
+        spin(0.45)
+        guard front == two.pid, !panelShown else { break }
+        returned += 1
+    }
+    check("同桌面连续两次独立松键回到起点 \(returned)/\(gaps.count) 组", returned == gaps.count)
     giveFocusBack(to: before)
 
     // 菜单里的“面板大小”

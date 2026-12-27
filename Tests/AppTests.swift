@@ -25,6 +25,13 @@ import AppKit
     func watchdog() { delegate.testFireWatchdog(); spin(0.05) }
 
     check("启动后开始拦截 ⌘Tab", intercepting)
+    HotkeyTap.shared?.testDisable()
+    check("系统禁用拦截后不再显示为启用", !intercepting)
+    watchdog()
+    check("自检重新启用被暂停的拦截", intercepting)
+    HotkeyTap.shared?.testInvalidate()
+    watchdog()
+    check("端口失效后重建拦截并重新等待快捷键验证", intercepting && HotkeyTap.shared?.receivedShortcut == false)
     check("清掉旧版本留下的使用日志和窗口标记",
           !FileManager.default.fileExists(atPath: oldLog) && defaults.object(forKey: oldMarks) == nil)
 
@@ -70,7 +77,7 @@ import AppKit
 
     Permissions.simulated = (accessibility: false, listening: true)
     watchdog()
-    check("运行中「辅助功能」被撤销：立刻拆掉拦截", !intercepting)
+    check("运行中全局授权被撤销：立刻拆掉拦截", !intercepting)
     Permissions.simulated = nil
     watchdog()
     check("重新授权：自动恢复拦截", intercepting)
@@ -85,8 +92,12 @@ import AppKit
     window?.close()
 
     let firstRun = OnboardingWindowController()
-    firstRun.checkInterception = { .active }
+    firstRun.checkInterception = { .verifying }
     firstRun.window?.alphaValue = 0
+    firstRun.show(closesWhenReady: true)
+    spin(1.7)
+    check("尚未收到 ⌘Tab 时保留验证提示", firstRun.window?.isVisible == true)
+    firstRun.checkInterception = { .active }
     firstRun.show(closesWhenReady: true)
     spin(0.8)
     let stayed = firstRun.window?.isVisible == true

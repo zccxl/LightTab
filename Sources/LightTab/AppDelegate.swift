@@ -27,14 +27,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let controller = OnboardingWindowController()
         controller.checkInterception = { [weak self] in
             guard let self else { return .blocked }
-            if self.syncTap() { return .active }
+            if self.syncTap() { return self.tap.receivedShortcut ? .active : .verifying }
             return self.interceptEnabled ? .blocked : .turnedOff
         }
         return controller
     }
     private var watchdog: Timer?
     private var tccToken: Int32 = -1
-    /// 拦截是在有「辅助功能」授权时装上的；之后授权没了，就是运行中被撤销
+    /// 旧系统允许在仅有输入监控时尝试一次。全局授权被撤销后必须先停止拦截。
     private var tapReliesOnAccessibility = false
     private var triedWithoutAccessibility = false
 
@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updates.stop()
         watchdog?.invalidate()
         notify_cancel(tccToken)
+        switcher.tapWasInterrupted()
         tap.uninstall()
     }
 
@@ -127,21 +128,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @discardableResult
     private func syncTap() -> Bool {
         let trusted = Permissions.axOK
-        if tap.installed {
-            if !interceptEnabled || (tapReliesOnAccessibility && !trusted) {
-                // 授权被撤销后还挂着拦截，会拖住整个系统的键盘鼠标，必须马上拆掉
-                switcher.dismiss()
+        guard interceptEnabled, trusted || (!Permissions.scopedAccess && !tapReliesOnAccessibility) else {
+            if tap.hasPort {
+                switcher.tapWasInterrupted()
                 tap.uninstall()
-            } else {
-                tap.ensureEnabled()
             }
-        } else if interceptEnabled, trusted || (Permissions.listenOK && !triedWithoutAccessibility) {
-            // 只有「输入监控」时按理装不上，试一次就好，免得反复触发系统的授权弹窗
-            if !trusted { triedWithoutAccessibility = true }
-            tap.install()
-            tapReliesOnAccessibility = trusted
+            return false
         }
-        return tap.installed
+        if !trusted && !tap.hasPort {
+            guard Permissions.listenOK, !triedWithoutAccessibility else { return false }
+            triedWithoutAccessibility = true
+        }
+        if tap.hasPort && !tap.installed { switcher.tapWasInterrupted() }
+        tapReliesOnAccessibility = trusted
+        return tap.install()
     }
 
     /// 清掉旧版本留下的东西：/tmp 里的明文使用日志，和不再需要的窗口标记

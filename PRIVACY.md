@@ -2,7 +2,7 @@
 
 [简体中文](#简体中文)
 
-LightTab 1.7.1 switches windows locally. Network access is limited to update
+LightTab 1.9.0 switches windows locally. Network access is limited to update
 checks you request or enable. LightTab sends no analytics, crash reports or
 usage data to the project. macOS manages its own security checks and diagnostics.
 
@@ -28,17 +28,28 @@ uses your browser’s settings. Downloads and installation are manual.
   intercepted presses and releases in memory. It never builds a transcript
   of typed text or saves keystrokes to disk.
 - **Windows.** LightTab reads app names, icons, identifiers and paths, plus
-  window numbers, dimensions, visibility, Space membership and minimized
-  state. It uses these to filter background helpers and raise the chosen
-  window. The switcher uses app names and full-screen labels. It does not
-  capture screen pixels or collect document or browser tab titles.
+  window numbers, dimensions, visibility, Space membership, focus and
+  minimized state. It uses these to filter background helpers and raise the chosen
+  window. Display identifiers and Space order are processed in memory to
+  show relative positions. They stay on your Mac. Pressing ↓ requests
+  the selected app’s regular windows. The panel uses temporary numbers,
+  dimensions and window state to distinguish them. During a Space change
+  LightTab checks time since input before attempting to restore focus.
+  When VoiceOver is on,
+  LightTab sends the selected app name, available location or state and list
+  position to macOS for speech. LightTab does not capture screen pixels
+  or collect document or browser tab titles.
 - **Pointer.** The pointer position determines the display and the hovered
   item. During a switch, clicking outside the panel cancels it.
 
 ## Permissions and storage
 
-**Accessibility** lets LightTab intercept ⌘Tab, interact with Dock items
-and bring windows forward. If the shortcut is still unavailable, the setup
+LightTab uses macOS accessibility APIs to intercept ⌘Tab, interact with Dock
+items and bring windows forward. On macOS 27.3 and later, LightTab checks
+**System & App Protection Override** for all apps before enabling global
+switching. Choosing specific apps limits which apps LightTab can control.
+The setup window keeps a single in-memory flag indicating whether the
+current event tap received ⌘Tab. If interception is unavailable, the setup
 window may request **Input Monitoring**. These macOS permissions are broad.
 The app works without Full Disk Access or Screen Recording.
 
@@ -67,7 +78,7 @@ output before sharing a bug report.
 
 ## 简体中文
 
-LightTab 1.7.1 在本机处理窗口切换。只有你主动检查更新或开启自动检查时才联网。
+LightTab 1.9.0 在本机处理窗口切换。只有你主动检查更新或开启自动检查时才联网。
 应用不会向项目发送统计、崩溃报告或使用记录。macOS 自行管理系统安全检查和诊断设置。
 
 - **检查更新**　通过 HTTPS 向 GitHub 查询最新正式版。自动检查默认关闭，开启后每
@@ -81,11 +92,18 @@ LightTab 1.7.1 在本机处理窗口切换。只有你主动检查更新或开�
   并拦住其他按键以免误输入到原应用。用于匹配按下和松开的键码只暂存在内存中。
   应用不会拼接输入的文字或把按键写入文件。
 - **窗口**　读取应用名称、图标、标识、路径，以及窗口编号、尺寸、可见性、
-  所在桌面和最小化状态，用于筛选并定位目标。面板显示应用名和全屏标记，
-  不截取屏幕画面，也不收集文档或浏览器标签页标题。
+  所在桌面、焦点和最小化状态，用于筛选并定位目标。显示器标识和空间顺序仅在
+  本机内存中用于计算相对方位。按 ↓ 时查询选中应用的普通窗口，用本次的临时
+  编号、尺寸和状态区分窗口。跨空间后尝试恢复焦点之前会检查距上次输入的时间。
+  开启旁白时，LightTab 会将选中项的应用名、
+  已知方位或状态及序号交给 macOS 播报。应用不截取屏幕画面，也不收集文档或
+  浏览器标签页标题。
 - **鼠标**　指针位置决定面板出现在哪块屏幕、选中哪个图标。切换期间点到
   面板外会取消切换。
-- **权限**　「辅助功能」用于接管 ⌘Tab、操作程序坞图标和置前窗口。
+- **权限**　LightTab 使用辅助功能接口接管 ⌘Tab、操作程序坞图标和置前窗口。
+  macOS 27.3 及以上通过「系统与App保护覆盖」授权。「选取App」只允许控制指定应用，
+  LightTab 确认取得所有应用的权限后才会开启全局切换。验证快捷键时，内存中只记录
+  本次开启拦截后是否收到过 ⌘Tab。
   如果仍无法接管，引导窗口会提示开启「输入监控」。这两项权限覆盖面较广。
   日常使用无需「完全磁盘访问权限」和「屏幕录制」。
 - **本地数据**　切换顺序、窗口查询结果和最近匹配的程序坞图标引用仅保存在进程内存中。

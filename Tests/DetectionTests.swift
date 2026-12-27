@@ -16,6 +16,30 @@ func testWindowRules() {
     check("两个全屏窗口按桌面顺序排列，忽略其他应用的窗口号", other.isEmpty && both.map(\.number) == [1, 2])
     let (fallback, separate) = AppEnumerator.split(browser, snapshot: nil)
     check("缺少桌面信息时退回应用级切换", fallback.map(\.number) == [3, 2, 1] && separate.isEmpty)
+    let partial = SpaceProbe.Snapshot(visible: [1, 2, 3], fullScreenWindows: [2], onFullScreenSpaces: [])
+    let (uncertain, primary) = AppEnumerator.split(browser, snapshot: partial)
+    check("缺少全屏桌面成员时，仅保留能确认的全屏目标",
+          uncertain.isEmpty && primary.map(\.number) == [2])
+    let failed = SpaceProbe.Snapshot(visible: [1, 2, 3], fullScreenWindows: [2], onFullScreenSpaces: nil)
+    let (lost, known) = AppEnumerator.split(browser, snapshot: failed)
+    check("全屏成员查询失败时，工具栏也不会冒充普通窗口", lost.isEmpty && known.map(\.number) == [2])
+    let left = WindowRecord(pid: 1, layer: 0, width: 760, height: 861, onscreen: true, number: 1)
+    let right = browser[1]
+    let focused = AppEnumerator.focusedTarget(regular: [], full: [left, right], active: true) { 2 }
+    let mixed = AppEnumerator.focusedTarget(regular: [left], full: [right], active: true) { 1 }
+    check("分屏和双屏同时可见时，以实际焦点校准枚举顺序", focused == 2 && mixed == 1)
+    let stale = AppEnumerator.focusedTarget(regular: [browser[2]], full: [left, right], active: true) { 99 }
+    check("焦点与可见窗口不匹配时退回原有排序", stale == nil)
+    var readFocus = false
+    _ = AppEnumerator.focusedTarget(regular: [left], full: [], active: true) { readFocus = true; return 1 }
+    _ = AppEnumerator.focusedTarget(regular: [browser[2]], full: [right], active: true) { readFocus = true; return 1 }
+    _ = AppEnumerator.focusedTarget(regular: [left], full: [right], active: false) { readFocus = true; return 1 }
+    check("普通、单个可见及后台目标不额外查询焦点", !readFocus)
+    testWindowPositions()
+    testWindowChoices()
+    testWindowHistory()
+    testSwitchTiming()
+    testStowedCache()
 
     func qualifies(_ side: Double, layer: Int = 0, onscreen: Bool = true) -> Bool {
         AppEnumerator.qualifies(WindowRecord(pid: 1, layer: layer, width: side, height: side, onscreen: onscreen, number: 1))
@@ -23,6 +47,35 @@ func testWindowRules() {
     check("可见普通窗口最小为 40 点", qualifies(40) && !qualifies(39))
     check("置顶窗口至少 150 点", qualifies(150, layer: 1) && !qualifies(149, layer: 1))
     check("离屏小窗口需要进一步核实", !qualifies(64, onscreen: false) && qualifies(150, onscreen: false))
+}
+
+private func testWindowHistory() {
+    func item(_ pid: pid_t, _ window: Int? = nil) -> AppEntry {
+        let app = SampleApp(("sample", NSImage()), pid: pid)
+        return AppEntry(app: app, windowCount: 1, onscreenCount: 0,
+                        targetWindow: window, fullScreenIndex: window == nil ? nil : 1)
+    }
+    let a = item(900001), b = item(900002), c = item(900003)
+    let full = item(900002, 20), other = item(900002, 21)
+    let history = MRU(observeWorkspace: false)
+    func order(_ entries: [AppEntry]) -> [AppEntry.ID] {
+        var copy = entries
+        history.sort(&copy)
+        return copy.map(\.id)
+    }
+    for entry in [c, b, a] { history.touch(entry.id) }
+    check("只知道进程号时，唯一的全屏窗口继承应用名次", order([a, c, full]) == [a.id, full.id, c.id])
+    for entry in [other, c, full, a] { history.touch(entry.id) }
+    check("一个应用的两个全屏目标分别排序", order([a, other, c, full]) == [a.id, full.id, c.id, other.id])
+    check("退出全屏后，唯一普通目标继承最近的名次", order([a, c, b]) == [a.id, b.id, c.id])
+    _ = order([a, c])
+    history.recordFront(a.id, in: [a, c])
+    check("不完整的快照不能清掉全屏历史", order([a, other, c, full]) == [a.id, full.id, c.id, other.id])
+    history.recordFront(a.id, in: [a, b, c, full, other])
+    check("同一进程普通窗口和两个全屏目标互不挤占", order([a, b, c, full, other]) == [a.id, full.id, c.id, other.id, b.id])
+    for _ in 0..<2 { history.recordFront(a.id, in: [a, b, c]) }
+    check("全屏还原后清理失效窗口号，仍保留普通目标名次", order([c, b, a]) == [a.id, b.id, c.id])
+    check("旧窗口号再次出现时没有过期名次", order([full, a, c, b]) == [a.id, b.id, c.id, full.id])
 }
 
 /// 哪些应用算“有窗口”，以及在 Dock 上找不找得到它们
@@ -40,7 +93,7 @@ func testDetection() {
     func entry(_ app: DummyApp) -> AppEntry? { entries.first { app.owns($0.app) } }
     check("普通窗口：列出，当前桌面可见", (entry(plain)?.onscreenCount ?? 0) > 0)
     check("只有置顶窗口：也列出", (entry(floating)?.onscreenCount ?? 0) > 0)
-    check("最小化：列出，标记为当前桌面看不到", entry(minimized)?.onscreenCount == 0)
+    check("最小化：列出，显示短横标记", entry(minimized)?.indicator(on: nil) == .minimized)
     check("关到托盘、只剩隐藏窗口：不列出", entry(closed) == nil)
 
     plain.send(.shrink)

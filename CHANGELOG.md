@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.9.0 · Build 15
+
+- Press ↓ on an app to choose one of its regular windows in the same
+  row. Press ↑ to return to the previous app selection. The numbered
+  choices show size or state and support VoiceOver.
+- Fetch details only on demand. Ignore late results after cancellation
+  and skip app-level fallback when a specific regular window disappears.
+- Recheck focus after switching to a regular window on another Space.
+  Allow one recovery attempt when the destination is visible, the source
+  app still has focus and no new input or selection has intervened.
+
+## 1.8.0 · Build 14
+
+- Show the direction and distance to full-screen windows on the same
+  display. Both halves of Split View share a Space. Mark windows on
+  other displays with a monitor and keep the dot for unknown locations.
+- Distinguish hidden apps from groups of minimized windows. On compact
+  icons, select the item to see its available location in the label.
+- Expose selection, state and list position to VoiceOver and coalesce
+  announcements during rapid navigation.
+
+## 1.7.2 · Build 13
+
+- Preserve rapid, separate Command-Tab gestures across late window scans
+  and activation notifications. Discard superseded Dock and window actions.
+- Keep recent-use order when a single window enters or leaves full screen.
+  Ignore ambiguous toolbar windows when Space membership is unavailable.
+- Reset pointer tracking after keyboard navigation.
+- Coalesce canceled scans and reuse recent accessibility results while
+  checking ambiguous windows in the background.
+- Check permission scope on macOS 27.3 and verify shortcut delivery
+  during setup.
+
 ## 1.7.1 · Build 12
 
 - Read window properties directly from the macOS window list to reduce

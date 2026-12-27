@@ -46,18 +46,75 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     private var effectView: NSVisualEffectView?
     private var nameLabel: NSTextField?
     private var panelScreen: NSScreen?
+    private var panelDisplay: String?
+    private var announcement: DispatchWorkItem?
+    private var voiceOverEnabled = false
     private var tiles: [TileView] = []
     private var entries: [AppEntry] = []
     private var cursor = Cursor.on(0)
+
+    /// 每按一次 ↓ 都有独立的请求。父列表只在展开后保存，↑ 直接恢复原顺序。
+    private final class WindowList {
+        let group: AppEntry.ID
+        var parents: [AppEntry]?
+        var work: DispatchWorkItem?
+        var steps: Int
+
+        deinit { work?.cancel() }
+
+        init(group: AppEntry.ID, steps: Int) {
+            self.group = group
+            self.steps = steps
+        }
+    }
+    private enum WindowNotice: String {
+        case loading = "window.loading"
+        case single = "window.single"
+        case unavailable = "window.unavailable"
+    }
+    private var windowList: WindowList?
+    private var windowNotice: WindowNotice?
+    private var windowMessage: String? { windowNotice.map { L10n.text($0.rawValue) } }
     /// 应用名这一行的缩放，见 `layoutPanel`
     private var nameScale: CGFloat = 1
-    /// 读取快照期间也可能连按 Tab、松开 ⌘ 或取消。只接受同一次请求的回调。
-    private final class Pending {
+    /// 一次按住 ⌘ 期间累加步数。多次独立松键则按各次切换后的逻辑顺序继续。
+    private struct Movement {
+        let backwards: Bool
         var steps = 0
-        var reveal = false
-        var committed = false
+        var windowSteps: Int?
+
+        func index(count: Int, hasFront: Bool) -> Int {
+            let start = backwards ? count - 1 : (hasFront ? min(1, count - 1) : 0)
+            return ((start + steps) % count + count) % count
+        }
     }
+
+    private final class Pending {
+        var movement: Movement
+        var committed: [Movement] = []
+        var preceding: Activation?
+        var reveal = false
+        var revealAt = DispatchTime.now()
+
+        init(backwards: Bool) { movement = Movement(backwards: backwards) }
+    }
+
+    private final class Activation {
+        let from: AppEntry.ID?
+        let to: AppEntry.ID
+
+        init(from: AppEntry.ID?, to: AppEntry.ID) {
+            self.from = from
+            self.to = to
+        }
+    }
+
+    private var activation: Activation?
+    private var origin: AppEntry.ID?
+    private var observedFront: AppEntry.ID?
     private var pending: Pending?
+    private var reading = false
+    private var nextRead: (([AppEntry]) -> Void)?
     private var previewRequest = 0
     private var wasCmdDown = false
     private var swallowedKeyCodes = Set<Int>()
@@ -141,10 +198,12 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
             case Keys.tab: advance(by: shift ? -1 : 1)
             case Keys.left: advance(by: -1)
             case Keys.right: advance(by: 1)
+            case Keys.down where !repeated && !shift: expandWindows()
+            case Keys.up where !repeated && !shift: returnToApps()
             case Keys.enter: commit()
-            case Keys.escape: dismiss()
-            case Keys.q where isAction: quitSelected()
-            case Keys.h where isAction: hideSelected()
+            case Keys.escape: dismiss(keepingCommitted: true)
+            case Keys.q where isAction && windowList == nil: quitSelected()
+            case Keys.h where isAction && windowList == nil: hideSelected()
             default: break // 面板显示期间吞掉所有按键，避免误触到当前应用
             }
             if !repeated { swallowedKeyCodes.insert(code) }
@@ -166,6 +225,8 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         logger.debug("tap interrupted, active=\(self.isActive)")
         #endif
         swallowedKeyCodes.removeAll()
+        activation = nil
+        environment.cancelActivation()
         wasCmdDown = environment.isCommandHeld()
         dismiss()
     }
@@ -182,36 +243,97 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     }
     #endif
 
+    /// 一个查询在途时只保留最新的等待者。旧结果在排序、改历史前就丢弃。
+    private func loadSnapshot(_ completion: @escaping ([AppEntry]) -> Void) {
+        if reading {
+            nextRead = completion
+            return
+        }
+        reading = true
+        environment.apps { [weak self] snapshot in
+            guard let self else { return }
+            self.reading = false
+            if let next = self.nextRead {
+                self.nextRead = nil
+                self.loadSnapshot(next)
+            } else {
+                completion(snapshot)
+            }
+        }
+    }
+
     private func begin(backwards: Bool) {
-        let revealAt = DispatchTime.now() + Self.revealDelay // 从按键算起，不受下面查询耗时的影响
+        let revealAt = DispatchTime.now() + Self.revealDelay
         endPreview()
-        let frontPid = environment.frontmostPid()
-        if let frontPid { mru.touch(frontPid) }
-        guard let screen = environment.screen() else { return }
-        panelScreen = screen
-        isActive = true
-        let request = Pending()
-        pending = request
+        panelScreen = environment.screen()
+        #if TESTING
+        // 离线时序测试直接传入事件，不注册系统监听，也不显示面板。
+        if panelScreen != nil { startMonitors() }
+        #else
+        guard panelScreen != nil else { return }
         startMonitors()
-        environment.apps(mru) { [weak self] apps in
+        #endif
+        isActive = true
+        if let pending {
+            // 上一次已松键，查询尚未返回。共用这份快照，保留上一次已确认的选择。
+            pending.movement = Movement(backwards: backwards)
+            pending.revealAt = revealAt
+            pending.reveal = false
+            return
+        }
+        let request = Pending(backwards: backwards)
+        request.revealAt = revealAt
+        pending = request
+        loadSnapshot { [weak self] apps in
             guard let self, self.pending === request else { return }
             self.pending = nil
-            guard !apps.isEmpty else { return self.dismiss() }
-            // 当前应用关了最后一个窗口时，第一项就是上一个应用。
-            let next = apps[0].id.pid == frontPid ? min(1, apps.count - 1) : 0
-            let start = backwards ? apps.count - 1 : next
-            let index = ((start + request.steps) % apps.count + apps.count) % apps.count
-            if request.committed {
-                self.jump(to: apps[index])
-                return
+            self.receive(apps, for: request)
+        }
+    }
+
+    private func receive(_ snapshot: [AppEntry], for request: Pending) {
+        guard !snapshot.isEmpty else { return dismiss() }
+        var apps = snapshot
+        let front = environment.frontmostPid()
+        mru.sort(&apps)
+        // 在同一个时点确定前台和排序基准。同一进程内的全屏切换未必有应用激活通知。
+        let actual = apps.filter { $0.id.pid == front }.min { $0.frontRank < $1.frontRank }?.id
+        observedFront = actual
+        origin = actual
+        func moveFirst(_ id: AppEntry.ID?) {
+            guard let id, let index = apps.firstIndex(where: { $0.id == id }), index != 0 else { return }
+            apps.insert(apps.remove(at: index), at: 0)
+        }
+        moveFirst(actual)
+        if let activation = request.preceding ?? activation,
+           front == activation.from?.pid || front == activation.to.pid,
+           apps.contains(where: { $0.id == activation.to }) {
+            // 前一次还在激活中。保留来源和目标的相对次序，三次连按也能来回切换。
+            moveFirst(activation.from)
+            moveFirst(activation.to)
+            origin = activation.to
+        }
+        let initial = origin
+        for movement in request.committed {
+            let index = movement.index(count: apps.count, hasFront: origin != nil)
+            apps.insert(apps.remove(at: index), at: 0)
+            origin = apps[0].id
+        }
+        if !request.committed.isEmpty {
+            mru.recordFront(actual, in: apps)
+            observedFront = nil
+            if request.committed.count == 1 || origin != initial || request.preceding != nil {
+                jump(to: apps[0], from: initial)
             }
-            self.entries = apps
-            self.cursor = .on(index)
-            if request.reveal || DispatchTime.now() >= revealAt {
-                self.reveal()
-            } else {
-                self.scheduleReveal(at: revealAt)
-            }
+        }
+        guard isActive else { return }
+        entries = apps
+        cursor = .on(request.movement.index(count: apps.count, hasFront: origin != nil))
+        if request.reveal || DispatchTime.now() >= request.revealAt {
+            reveal()
+            if let steps = request.movement.windowSteps { expandWindows(steps: steps) }
+        } else {
+            scheduleReveal(at: request.revealAt)
         }
     }
 
@@ -244,6 +366,25 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         isPanelShown = true
         anchorPointer() // 弹出之前的鼠标移动不算数
         panel?.orderFrontRegardless()
+        voiceOverEnabled = environment.voiceOverEnabled()
+        announceSelection()
+    }
+
+    /// 连续导航只读最后一次停留的选择，快切、预排版和大小预览均不播报。
+    private func announceSelection() {
+        guard voiceOverEnabled, isPanelShown else { return }
+        announcement?.cancel()
+        guard case .on(let index) = cursor, let entry = entries[safe: index] else { return }
+        let indicator = entry.indicator(on: panelDisplay)
+        let message = windowMessage ?? indicator.accessibilityLabel(
+            for: entry.spokenName(for: indicator), index: index, count: entries.count)
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.isPanelShown, self.cursor == .on(index) else { return }
+            self.environment.announce(message)
+            self.announcement = nil
+        }
+        announcement = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(65), execute: item)
     }
 
     private func cancelRevealTimer() {
@@ -252,9 +393,13 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     }
 
     /// 收起面板，结束这次切换，不跳转
-    func dismiss() {
+    func dismiss(keepingCommitted: Bool = false) {
         guard isActive || pending != nil else { return }
-        pending = nil
+        let hasCommit = pending.map { !$0.committed.isEmpty } ?? false
+        if !keepingCommitted || !hasCommit {
+            pending = nil
+            nextRead = nil
+        }
         isActive = false
         isPanelShown = false
         cancelRevealTimer()
@@ -263,6 +408,12 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     }
 
     private func clearPanel() {
+        announcement?.cancel()
+        announcement = nil
+        voiceOverEnabled = false
+        panelDisplay = nil
+        windowList = nil
+        windowNotice = nil
         panel?.orderOut(nil)
         // 立即释放图标与视图，不把上一次呼出的内容留到下次
         tiles.forEach { $0.removeFromSuperview() }
@@ -276,7 +427,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
 
     /// 按现在的 `scale` 摆出面板，不被菜单挡住。这不是一次切换：不接管按键，点它、松开 ⌘ 都不会跳转
     func preview(avoiding menuFrame: NSRect? = nil, onReady: (() -> Void)? = nil) {
-        guard !isActive else { return }
+        guard !isActive, pending == nil else { return }
         self.menuFrame = menuFrame
         if isPreviewing {
             if !entries.isEmpty { layoutPanel() }
@@ -286,9 +437,10 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         isPreviewing = true
         previewRequest &+= 1
         let request = previewRequest
-        environment.apps(mru) { [weak self] apps in
+        loadSnapshot { [weak self] apps in
             guard let self, self.isPreviewing, self.previewRequest == request else { return }
             self.entries = apps.isEmpty ? [AppEntry(app: .current, windowCount: 1, onscreenCount: 1)] : apps
+            self.mru.sort(&self.entries)
             self.cursor = .on(min(1, self.entries.count - 1))
             self.layoutPanel()
             self.panel?.orderFrontRegardless()
@@ -299,6 +451,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     func endPreview() {
         guard isPreviewing else { return }
         isPreviewing = false
+        nextRead = nil
         menuFrame = nil
         clearPanel()
     }
@@ -316,14 +469,76 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
 
     // MARK: - 选择
 
+    private func expandWindows(steps: Int = 0) {
+        if let pending {
+            pending.movement.windowSteps = 0
+            return
+        }
+        guard isActive, isPanelShown, windowList == nil,
+              case .on(let i) = cursor, let group = entries[safe: i],
+              group.fullScreenIndex == nil, !quitting.contains(group.id.pid) else { return }
+        let list = WindowList(group: group.id, steps: steps)
+        windowList = list
+        windowNotice = .loading
+        refreshSelection()
+        list.work = environment.windows(group.app) { [weak self, weak list] choices in
+            guard let self, let list, self.windowList === list, self.isActive else { return }
+            guard choices.count > 1 else {
+                self.windowList = nil
+                self.windowNotice = choices.isEmpty ? .unavailable : .single
+                self.refreshSelection()
+                return
+            }
+            list.parents = self.entries
+            self.windowNotice = nil
+            self.entries = choices
+            if list.parents?.first(where: { $0.id == list.group })?.isHidden == true {
+                for i in self.entries.indices {
+                    self.entries[i].isHidden = true
+                    self.entries[i].onscreenCount = 0
+                }
+            }
+            let index = ((list.steps % choices.count) + choices.count) % choices.count
+            self.cursor = .on(index)
+            self.layoutPanel()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak list] in
+            guard let self, let list, self.windowList === list, list.parents == nil else { return }
+            self.windowList = nil
+            self.windowNotice = .unavailable
+            self.refreshSelection()
+        }
+    }
+
+    private func returnToApps() {
+        pending?.movement.windowSteps = nil
+        windowNotice = nil
+        let list = windowList
+        windowList = nil
+        guard let list, let parents = list.parents else {
+            refreshSelection()
+            return
+        }
+        entries = parents
+        cursor = .on(parents.firstIndex { $0.id == list.group } ?? 0)
+        layoutPanel()
+    }
+
     private func select(_ index: Int) {
+        if windowList?.parents == nil { windowList = nil }
+        windowNotice = nil
         cursor = .on(index)
         refreshSelection()
     }
 
     private func advance(by delta: Int) {
         if let pending {
-            pending.steps += delta
+            if pending.movement.windowSteps != nil { pending.movement.windowSteps? += delta }
+            else { pending.movement.steps += delta }
+            return
+        }
+        if let list = windowList, list.parents == nil {
+            list.steps += delta
             return
         }
         guard !entries.isEmpty else { return }
@@ -332,6 +547,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         case .on(let i), .left(let i): next = i + delta
         case .gap(let i): next = delta > 0 ? i : i - 1
         }
+        anchorPointer()
         select((next % entries.count + entries.count) % entries.count)
     }
 
@@ -357,6 +573,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         guard case .on(let i) = cursor, let entry = entries[safe: i],
               !environment.neverQuit.contains(entry.app.bundleIdentifier ?? "") else { return }
         guard entry.app.terminate() else { return }
+        anchorPointer()
         quitting.insert(entry.id.pid)
         for index in entries.indices where entries[index].id.pid == entry.id.pid {
             tiles[safe: index]?.alphaValue = Metrics.quittingAlpha
@@ -369,20 +586,37 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         guard case .on(let i) = cursor, let entry = entries[safe: i] else { return }
         let hidden = entry.app.hide()
         if hidden || entry.app.isHidden { markHidden(entry.id.pid) }
+        anchorPointer()
         cursor = .left(i)
         refreshSelection()
     }
 
     private func markHidden(_ pid: pid_t) {
-        for i in entries.indices where entries[i].id.pid == pid {
-            entries[i].onscreenCount = 0
-            tiles[safe: i]?.showsDot = true
+        if let list = windowList, var parents = list.parents {
+            for i in parents.indices where parents[i].id.pid == pid {
+                parents[i].isHidden = true
+                parents[i].onscreenCount = 0
+            }
+            list.parents = parents
         }
+        var changed = false
+        for i in entries.indices where entries[i].id.pid == pid && !entries[i].isHidden {
+            entries[i].onscreenCount = 0
+            entries[i].isHidden = true
+            tiles[safe: i]?.markHidden(name: entries[i].spokenName(for: .hidden), index: i, count: entries.count)
+            if cursor == .on(i) { changed = true }
+        }
+        if changed { refreshSelection() }
     }
 
     /// 应用退出后从后往前移除它的所有格子，选中的其他窗口仍保持选中。
     private func remove(pid: pid_t) {
-        guard isActive, entries.contains(where: { $0.id.pid == pid }) else { return }
+        guard isActive else { return }
+        if let list = windowList {
+            if list.group.pid == pid { returnToApps() }
+            else { list.parents?.removeAll { $0.id.pid == pid } }
+        }
+        guard entries.contains(where: { $0.id.pid == pid }) else { return }
         for index in entries.indices.reversed() where entries[index].id.pid == pid {
             removeEntry(at: index)
         }
@@ -403,23 +637,39 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
 
     private func commit() {
         guard isActive else { return }
+        // 窗口尚未列出时，松键不能误跳到同一应用的另一个窗口。
+        if pending?.movement.windowSteps != nil || windowNotice == .loading || windowNotice == .unavailable {
+            return dismiss(keepingCommitted: true)
+        }
         if let pending {
-            pending.committed = true
+            pending.committed.append(pending.movement)
+            if let activation {
+                // 已经松键确认，旧跳转不能趁查询尚未返回时补跳。只保留它作为回切基准。
+                pending.preceding = activation
+                self.activation = nil
+                environment.cancelActivation()
+            }
             isActive = false
             stopMonitors()
             return
         }
         var target: AppEntry?
         if case .on(let i) = cursor { target = entries[safe: i] }
+        if let observedFront { mru.recordFront(observedFront, in: windowList?.parents ?? entries) }
         dismiss()
-        if let target { jump(to: target) }
+        if let target { jump(to: target, from: origin) }
     }
 
-    private func jump(to target: AppEntry) {
+    private func jump(to target: AppEntry, from source: AppEntry.ID?) {
         guard !target.app.isTerminated else { return }
-        mru.touch(target.id)
+        let intent = Activation(from: source, to: target.id)
+        activation = intent
         lastJump = Date()
-        environment.activate(target)
+        environment.activate(target) { [weak self] success in
+            guard let self, self.activation === intent else { return }
+            self.activation = nil
+            if success, self.environment.frontmostPid() == intent.to.pid { self.mru.touch(intent.to) }
+        }
     }
 
     // MARK: - 面板 UI
@@ -467,7 +717,15 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     }
 
     private func layoutPanel() {
-        guard let visible = panelScreen?.visibleFrame else { return }
+        guard let panelScreen else { return }
+        let visible = panelScreen.visibleFrame
+        if panelDisplay == nil, let position = entries.first(where: { $0.position != nil })?.position {
+            if position.displays == ["MAIN"], NSScreen.screens.count == 1 {
+                panelDisplay = "MAIN"
+            } else {
+                panelDisplay = WindowIndicator.displayIdentifier(for: panelScreen)
+            }
+        }
         let panel = ensurePanel()
         let reuse = isPreviewing && tiles.count == entries.count
         if !reuse {
@@ -497,7 +755,8 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
 
         let step = tile * (1 + gapRatio)
         let content = step * (count - 1) + tile
-        let width = max(content + pad * 2, Metrics.minWidth * nameScale).rounded()
+        let minimumWidth = windowList?.parents == nil ? Metrics.minWidth : 360
+        let width = max(content + pad * 2, min(minimumWidth * nameScale, visible.width)).rounded()
         let height = tile + pad * 2 + nameRow
 
         let frame = NSRect(x: (visible.midX - width / 2).rounded(), y: panelY(height: height, in: visible).rounded(),
@@ -515,15 +774,19 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
                 tiles[i].setFrameOrigin(origin)
                 continue
             }
-            let view = TileView(name: entry.displayName, icon: entry.app.icon, size: tile,
-                                showsDot: entry.onscreenCount == 0, isFullScreen: entry.fullScreenIndex != nil)
+            let indicator = entry.indicator(on: panelDisplay)
+            let view = TileView(name: entry.spokenName(for: indicator), icon: entry.app.icon, size: tile,
+                                indicator: indicator, isFullScreen: entry.fullScreenIndex != nil,
+                                index: i, count: entries.count, windowNumber: entry.choice?.index)
             view.setFrameOrigin(origin)
             if quitting.contains(entry.app.processIdentifier) { view.alphaValue = Metrics.quittingAlpha }
-            view.onHover = { [weak self] in self?.hover(i) }
-            view.onClick = { [weak self] in
-                guard let self, self.isActive else { return }
-                self.select(i)
-                self.commit()
+            if !isPreviewing {
+                view.onHover = { [weak self] in self?.hover(i) }
+                view.onClick = { [weak self, weak view] in
+                    guard let self, self.isPanelShown, let view, self.tiles[safe: i] === view else { return }
+                    self.select(i)
+                    self.commit()
+                }
             }
             effectView?.addSubview(view)
             tiles.append(view)
@@ -533,6 +796,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     }
 
     private func refreshSelection() {
+        announceSelection()
         for (i, tile) in tiles.enumerated() { tile.isSelected = cursor == .on(i) }
 
         guard let nameLabel, let host = effectView, case .on(let i) = cursor, let tile = tiles[safe: i] else {
@@ -541,8 +805,9 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         }
         nameLabel.isHidden = false
         let entry = entries[safe: i]
-        nameLabel.lineBreakMode = entry?.fullScreenIndex == nil ? .byTruncatingTail : .byTruncatingMiddle
-        nameLabel.stringValue = entry?.displayName ?? ""
+        nameLabel.lineBreakMode = entry?.fullScreenIndex == nil && entry?.choice == nil && tile.indicator == .visible
+            ? .byTruncatingTail : .byTruncatingMiddle
+        nameLabel.stringValue = windowMessage ?? entry?.caption(for: tile.indicator) ?? ""
         nameLabel.sizeToFit()
         let inset = Metrics.nameInset * nameScale, size = nameLabel.frame.size
         let width = min(size.width.rounded(.up), host.bounds.width - inset * 2)
@@ -619,8 +884,12 @@ extension SwitcherController {
         if case .on(let i) = cursor { return testNames[safe: i] }
         return nil
     }
-    var testDots: [String] { zip(testNames, tiles).filter(\.1.showsDot).map(\.0) }
+    var testIndicators: [WindowIndicator] { tiles.map(\.indicator) }
+    func testNames(marked indicator: WindowIndicator) -> [String] {
+        zip(testNames, testIndicators).filter { $0.1 == indicator }.map(\.0)
+    }
     func testAlpha(of name: String) -> CGFloat? { zip(testNames, tiles).first { $0.0 == name }?.1.alphaValue }
     func testReveal() { reveal() }
+    func testHover(_ index: Int) { hover(index) }
 }
 #endif

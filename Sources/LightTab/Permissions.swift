@@ -4,20 +4,46 @@ import ServiceManagement
 
 enum Permissions {
     #if TESTING
-    /// 模拟授权和撤销授权
     static var simulated: (accessibility: Bool, listening: Bool)?
-    static var axOK: Bool { simulated?.accessibility ?? AXIsProcessTrusted() }
-    static var listenOK: Bool { simulated?.listening ?? CGPreflightListenEventAccess() }
-    #else
-    /// 「辅助功能」：拦截并吞掉 ⌘Tab、按下 Dock 图标跳转，都靠它
-    static var axOK: Bool { AXIsProcessTrusted() }
-    /// 「输入监控」：只允许旁听按键，不能吞掉，单独授权它接管不了 ⌘Tab
-    static var listenOK: Bool { CGPreflightListenEventAccess() }
     #endif
 
+    static var scopedAccess: Bool {
+        if #available(macOS 27.3, *) { return true }
+        return false
+    }
+
+    // 用系统导出的常量，兼容旧 SDK 编译的版本。只缓存选项，不缓存会被用户撤回的授权。
+    private static let scope: [String: Any] = {
+        guard scopedAccess else { return [:] }
+        func constant(_ name: String) -> String? {
+            guard let address = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
+            return address.load(as: Unmanaged<CFString>.self).takeUnretainedValue() as String
+        }
+        guard let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+              let all = constant("kAXTrustedCheckTargetAllApplications") else { return [:] }
+        return [key: all]
+    }()
+
+    static var axOK: Bool {
+        #if TESTING
+        if let simulated { return simulated.accessibility }
+        #endif
+        // 27.3 起，不带范围的查询在只允许单个应用时也可能返回 true。
+        guard scopedAccess else { return AXIsProcessTrusted() }
+        return !scope.isEmpty && AXIsProcessTrustedWithOptions(scope as CFDictionary)
+    }
+
+    static var listenOK: Bool {
+        #if TESTING
+        if let simulated { return simulated.listening }
+        #endif
+        return CGPreflightListenEventAccess()
+    }
+
     static func requestAX() {
-        _ = AXIsProcessTrustedWithOptions(
-            [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        var options = scope
+        options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
     static func requestListen() {
@@ -34,7 +60,8 @@ enum LoginItem {
 
 /// ⌘Tab 现在由谁接管
 enum InterceptionStatus {
-    case active    // LightTab 正在接管
+    case verifying // 拦截已启用，等待收到第一次 ⌘Tab
+    case active    // 已收到 ⌘Tab
     case turnedOff // 用户在菜单里关掉了替换
     case blocked   // 想接管，但系统不允许
 }
@@ -72,7 +99,9 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
     func localize() {
         window?.title = L10n.text("permissions.title")
-        accessibilityRow.localize(title: "permissions.accessibility", detail: "permissions.accessibilityDetail")
+        accessibilityRow.localize(title: Permissions.scopedAccess ? "permissions.override" : "permissions.accessibility",
+                                  detail: "permissions.accessibilityDetail",
+                                  action: Permissions.scopedAccess ? "permissions.request" : "permissions.open")
         listenRow.localize(title: "permissions.monitoring", detail: "permissions.monitoringDetail")
         refresh()
     }
@@ -83,7 +112,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
         accessibilityRow.onOpenSettings = { [weak self] in
             Permissions.requestAX()
-            self?.openSettings("Privacy_Accessibility")
+            if !Permissions.scopedAccess { self?.openSettings("Privacy_Accessibility") }
         }
         listenRow.onOpenSettings = { [weak self] in
             Permissions.requestListen()
@@ -141,19 +170,20 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
         accessibilityRow.isGranted = trusted
         listenRow.isGranted = listening
-        listenRow.isHidden = !blocked // 正常只需要辅助功能，装不上拦截时才提示这一项
+        listenRow.isHidden = !blocked // 全局权限已授予但无法拦截时才提示这一项
 
         if !trusted {
-            heading.stringValue = L10n.text("permissions.enable")
+            heading.stringValue = L10n.text(Permissions.scopedAccess ? "permissions.enableOverride" : "permissions.enable")
         } else if blocked {
             heading.stringValue = L10n.text(listening ? "permissions.restart" : "permissions.listen")
         } else if status == .turnedOff {
             heading.stringValue = L10n.text("permissions.disabled")
         } else {
-            heading.stringValue = L10n.text("permissions.ready")
+            heading.stringValue = L10n.text(status == .verifying ? "permissions.verify" : "permissions.ready")
         }
+        let instructions = Permissions.scopedAccess ? "permissions.scope" : "permissions.retry"
         hint.stringValue = L10n.text("permissions.privacy")
-            + (trusted ? "" : "\n" + L10n.text("permissions.retry"))
+            + (trusted ? "" : "\n" + L10n.text(instructions))
         doneButton.title = L10n.text(trusted && !blocked ? "permissions.done" : "permissions.later")
         window?.setContentSize(NSSize(width: Self.width, height: stack.fittingSize.height + Self.margin * 2))
 
@@ -206,11 +236,11 @@ private final class PermissionRow: NSStackView {
     private let titleField = NSTextField(labelWithString: "")
     private let detailField = NSTextField(wrappingLabelWithString: "")
 
-    func localize(title: String, detail: String) {
+    func localize(title: String, detail: String, action: String = "permissions.open") {
         titleField.stringValue = L10n.text(title)
         detailField.stringValue = L10n.text(detail)
         grantedLabel.stringValue = L10n.text("permissions.granted")
-        button.title = L10n.text("permissions.open")
+        button.title = L10n.text(action)
     }
 
     init() {

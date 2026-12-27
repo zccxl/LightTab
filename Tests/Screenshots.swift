@@ -26,12 +26,15 @@ import AppKit
     for item in cases {
         NSApp.appearance = NSAppearance(named: item.dark ? .darkAqua : .aqua)
         var environment = SwitcherEnvironment.live
-        environment.apps = { _, ready in
+        let location = WindowIndicator.displayIdentifier(for: screen).map {
+            SpaceProbe.Position(display: $0, offset: 2, displays: [$0])
+        }
+        environment.apps = { ready in
             ready((0..<item.count).map { i in
                 if item.file == "panel-fullscreen", i == 1 || i == 2 {
                     return AppEntry(app: SampleApp(icons[1], pid: 2), windowCount: 1,
                                     onscreenCount: i == 1 ? 0 : 1, targetWindow: i,
-                                    fullScreenIndex: i == 1 ? 0 : nil)
+                                    fullScreenIndex: i == 1 ? 0 : nil, position: i == 1 ? location : nil)
                 }
                 return AppEntry(app: SampleApp(icons[i % icons.count], pid: pid_t(i + 1)), windowCount: 1, onscreenCount: i % 5 == 3 ? 0 : 1)
             })
@@ -39,7 +42,15 @@ import AppKit
         environment.screen = { screen }
         environment.frontmostPid = { 1 }
         environment.isCommandHeld = { true }
-        let switcher = SwitcherController(mru: MRU(), environment: environment)
+        let history = MRU()
+        for i in (0..<item.count).reversed() {
+            if item.file == "panel-fullscreen", i == 1 || i == 2 {
+                history.touch(AppEntry.ID(pid: 2, fullScreenWindow: i == 1 ? 1 : nil))
+            } else {
+                history.touch(pid_t(i + 1))
+            }
+        }
+        let switcher = SwitcherController(mru: history, environment: environment)
         switcher.scale = item.scale
         func press(_ key: Int) {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: true)!
@@ -82,6 +93,7 @@ import AppKit
     let states: [(file: String, dark: Bool, accessibility: Bool, listening: Bool, status: InterceptionStatus)] = [
         ("permissions-missing", false, false, false, .blocked), ("permissions-missing-dark", true, false, false, .blocked),
         ("permissions-need-listening", false, true, false, .blocked), ("permissions-need-restart", false, true, true, .blocked),
+        ("permissions-verify", false, true, true, .verifying),
         ("permissions-ready", false, true, true, .active), ("permissions-turned-off", false, true, true, .turnedOff),
     ]
     for state in states {
@@ -131,6 +143,7 @@ final class SampleApp: NSRunningApplication, @unchecked Sendable {
     override var bundleIdentifier: String? { "lighttab.test.sample" }
     override var processIdentifier: pid_t { number }
     override var isTerminated: Bool { false }
+    override var isActive: Bool { false }
     override func terminate() -> Bool { true }
     override func hide() -> Bool { true }
 }

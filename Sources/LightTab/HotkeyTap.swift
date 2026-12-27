@@ -15,13 +15,21 @@ final class HotkeyTap {
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    var installed: Bool { tap != nil }
+    private(set) var receivedShortcut = false
+    var hasPort: Bool { tap != nil }
+    var installed: Bool {
+        guard let tap, CFMachPortIsValid(tap) else { return false }
+        return CGEvent.tapIsEnabled(tap: tap)
+    }
 
     @discardableResult
     func install() -> Bool {
-        if let t = tap {
-            CGEvent.tapEnable(tap: t, enable: true)
-            return true
+        if installed { return true }
+        if let tap {
+            receivedShortcut = false
+            if CFMachPortIsValid(tap) { CGEvent.tapEnable(tap: tap, enable: true) }
+            if installed { return true }
+            uninstall()
         }
         let mask: CGEventMask = (1 << CGEventType.keyDown.rawValue)
             | (1 << CGEventType.keyUp.rawValue)
@@ -36,21 +44,21 @@ final class HotkeyTap {
         CGEvent.tapEnable(tap: t, enable: true)
         tap = t
         source = s
+        guard installed else {
+            uninstall()
+            return false
+        }
         return true
     }
 
     func uninstall() {
         guard let t = tap else { return }
-        CGEvent.tapEnable(tap: t, enable: false) // 先停用，拆除过程中不再压住任何按键
+        if CFMachPortIsValid(t) { CGEvent.tapEnable(tap: t, enable: false) }
         if let s = source { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes) }
         CFMachPortInvalidate(t)
         tap = nil
         source = nil
-    }
-
-    /// 系统可能因超时禁用 tap，这里重新启用
-    func ensureEnabled() {
-        if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
+        receivedShortcut = false
     }
 
     private static let callback: CGEventTapCallBack = { _, type, event, _ in
@@ -58,10 +66,30 @@ final class HotkeyTap {
             return Unmanaged.passUnretained(event)
         }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            tap.ensureEnabled()
             handler.tapWasInterrupted()
+            tap.receivedShortcut = false
+            tap.install()
             return Unmanaged.passUnretained(event)
         }
-        return handler.handle(event: event, type: type)
+        let result = handler.handle(event: event, type: type)
+        if !tap.receivedShortcut, result == nil, type == .keyDown,
+           event.flags.contains(.maskCommand),
+           event.getIntegerValueField(.keyboardEventKeycode) == Int64(Keys.tab),
+           event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+            tap.receivedShortcut = true
+        }
+        return result
     }
 }
+
+#if TESTING
+extension HotkeyTap {
+    func testDisable() {
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+    }
+
+    func testInvalidate() {
+        if let tap { CFMachPortInvalidate(tap) }
+    }
+}
+#endif

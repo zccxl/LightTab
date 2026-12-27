@@ -19,6 +19,14 @@ func testSwitching() {
     bench.releaseCommand()
     check("拦截中断时仍按着 ⌘，松开后也不跳转", !bench.switcher.isActive && bench.jumps.isEmpty)
     defaultSelection(bench, current, previous, older)
+    bench.open()
+    bench.hover(0, moving: 20)
+    bench.press(Keys.right)
+    bench.hover(0, moving: 1)
+    check("鼠标选过一格后用键盘改选，1 点抖动不抢回", bench.selection == previous.name, bench.state)
+    bench.hover(0, moving: 4)
+    check("键盘改选后真正移动鼠标仍能选择", bench.selection == current.name, bench.state)
+    bench.cancel()
     quickTap(bench, previous, older)
     spaceChange(bench)
     lostCommandRelease(bench)
@@ -31,11 +39,13 @@ private func testPendingResults() {
     }
     var answers: [([AppEntry]) -> Void] = [], targets: [pid_t] = []
     var env = SwitcherEnvironment.live
-    env.apps = { _, reply in answers.append(reply) }
+    env.apps = { reply in answers.append(reply) }
     env.frontmostPid = { 1 }
     env.isCommandHeld = { true }
-    env.activate = { targets.append($0.id.pid) }
-    let switcher = SwitcherController(mru: MRU(), environment: env)
+    env.activate = { target, done in targets.append(target.id.pid); done(false) }
+    let history = MRU()
+    for i in (0..<data.count).reversed() { history.touch(pid_t(i + 1)) }
+    let switcher = SwitcherController(mru: history, environment: env)
     switcher.testPanel.alphaValue = 0
     switcher.testPanel.ignoresMouseEvents = true
     func send(_ key: Int, release: Bool = false) {

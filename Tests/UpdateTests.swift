@@ -29,9 +29,14 @@ func testUpdates() {
     Language.selection = .chinese
     check("简体中文资源与格式参数", L10n.text("window.full") == "全屏" &&
           L10n.text("size.limit", "120%") == "120%，屏幕已占满")
+    check("中文授权引导能区分授权范围、等待试按和已接收", L10n.text("permissions.override") == "系统与App保护覆盖"
+          && L10n.text("permissions.verify").contains("验证") && L10n.text("permissions.ready").contains("已收到"))
     Language.selection = .english
     check("英文资源与格式参数", L10n.text("window.full") == "Full Screen" &&
           L10n.text("size.limit", "120%") == "120% · At limit")
+    check("英文授权引导能区分授权范围、等待试按和已接收",
+          L10n.text("permissions.override") == "System & App Protection Override"
+              && L10n.text("permissions.verify").contains("verify") && L10n.text("permissions.ready").contains("received"))
     Language.selection = original
 
     var responsesChecked = false

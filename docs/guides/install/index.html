@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>在 Mac 上安装 LightTab 并开启辅助功能权限</title>
-  <meta name="description" content="下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 辅助功能权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。">
+  <title>在 Mac 上安装 LightTab 并设置切换权限</title>
+  <meta name="description" content="下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 窗口切换权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。">
   <meta name="theme-color" content="#f7faff">
   <link rel="canonical" href="https://zccxl.github.io/LightTab/guides/install/">
   <link rel="alternate" hreflang="zh-Hans" href="https://zccxl.github.io/LightTab/guides/install/">
@@ -18,15 +18,15 @@
   <meta property="og:site_name" content="LightTab">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:url" content="https://zccxl.github.io/LightTab/guides/install/">
-  <meta property="og:title" content="在 Mac 上安装 LightTab 并开启辅助功能权限">
-  <meta property="og:description" content="下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 辅助功能权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。">
+  <meta property="og:title" content="在 Mac 上安装 LightTab 并设置切换权限">
+  <meta property="og:description" content="下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 窗口切换权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。">
   <meta property="og:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="在 Mac 上安装 LightTab 并开启辅助功能权限">
-  <meta name="twitter:description" content="下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 辅助功能权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。">
+  <meta name="twitter:title" content="在 Mac 上安装 LightTab 并设置切换权限">
+  <meta name="twitter:description" content="下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 窗口切换权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。">
   <meta name="twitter:image" content="https://zccxl.github.io/LightTab/images/share-zh.jpg">
   <meta name="twitter:image:alt" content="LightTab 切换面板中的 Chrome 普通窗口和两个全屏窗口">
   <script type="application/ld+json">
@@ -35,9 +35,9 @@
     "@type": "Article",
     "url": "https://zccxl.github.io/LightTab/guides/install/",
     "inLanguage": "zh-Hans",
-    "description": "下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 辅助功能权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。",
+    "description": "下载并校验 LightTab 安装包，首次打开自签名应用，设置 macOS 窗口切换权限，并确认 ⌘Tab 能切换窗口。适用于 Apple 芯片 Mac，要求 macOS 13 或更高版本。",
     "image": "https://zccxl.github.io/LightTab/images/share-zh.jpg",
-    "headline": "在 Mac 上安装 LightTab 并开启辅助功能权限",
+    "headline": "在 Mac 上安装 LightTab 并设置切换权限",
     "author": {
       "@type": "Organization",
       "name": "LightTab contributors",
@@ -69,7 +69,7 @@
   <main class="article" id="main">
     <a class="back" href="../../#guides">← 使用教程</a>
     <h1>安装 LightTab 与首次授权</h1>
-    <p class="intro">LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予辅助功能权限。</p>
+    <p class="intro">LightTab 适用于运行 macOS 13 或更高版本的 Apple 芯片 Mac。安装包采用自签名，未经 Apple 公证。首次打开后，按下面的步骤授予切换权限。</p>
     <figure class="permission">
       <img src="../../images/permissions-zh.png" alt="LightTab 权限设置显示辅助功能已授权" width="480" height="204">
     </figure>
@@ -79,13 +79,13 @@
     <p>确认文件名正确且结果为 OK。打开 DMG，把 LightTab 拖进「应用程序」，再从那里打开。</p>
     <h2>首次打开时提示无法验证开发者</h2>
     <p>确认来源可信且文件校验通过后，先尝试打开一次，再到「系统设置 → 隐私与安全性」找到 LightTab，点「仍要打开」并确认。若系统报告文件损坏或恶意软件，请停止安装并重新检查来源。<a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a></p>
-    <h2 id="permissions">授予辅助功能权限</h2>
+    <h2 id="permissions">授予切换权限</h2>
     <ol>
-      <li>在「系统设置 → 隐私与安全性 → 辅助功能」中找到并开启 LightTab。</li>
-      <li>看到「已就绪」后，按住 ⌘ 再按 Tab 试试。仅当引导窗口提示时才需要开启「输入监控」。</li>
+      <li>进入「系统设置 → 隐私与安全性」。macOS 27.3 及以上打开「系统与App保护覆盖」，选择 LightTab。「选取App」只允许控制指定应用。如需全局切换，请先阅读系统提示，同意后选择「允许系统与App保护覆盖」。较早的系统按提示开启辅助功能或设备控制权限。</li>
+      <li>按住 ⌘ 再按 Tab，看到面板后按 Esc 取消切换。仅当引导窗口提示时才需要开启「输入监控」。</li>
       <li>如果仍显示系统切换器，打开 LightTab 菜单，确认「替换系统 ⌘Tab 切换器」已勾选。短横表示开关已开，但权限尚未生效。</li>
     </ol>
-    <p>升级后若授权失效，先退出 LightTab，关闭再打开它的辅助功能开关，然后重新启动。必要时移除旧条目并重新添加「应用程序」中的 LightTab。</p>
+    <p>升级后若授权失效，先退出 LightTab，在「隐私与安全性」中检查授权，再从「应用程序」重新启动并按提示操作。</p>
     <h2>打开菜单与更新</h2>
     <p>点击菜单栏图标，或者再打开一次运行中的 LightTab。可在「语言」中选择简体中文或 English，也可以拖动「面板大小」滑块。选择「检查更新…」可查看正式版。升级前请先退出正在运行的版本，再将新版拖入「应用程序」并替换。</p>
     <div class="actions">

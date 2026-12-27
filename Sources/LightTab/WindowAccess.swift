@@ -15,8 +15,17 @@ enum WindowAccess {
         return Int(id)
     }
 
+    static func focusedNumber(pid: pid_t) -> Int? {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.012)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return number(of: value as! AXUIElement)
+    }
+
     /// 只在确认跳转时调用。AppKit 的 AXWindows 有时只包含当前桌面的窗口。
-    static func window(pid: pid_t, number wanted: Int) -> AXUIElement? {
+    static func window(pid: pid_t, number wanted: Int, current: () -> Bool = { true }) -> AXUIElement? {
         guard getWindow != nil else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.1)
@@ -32,7 +41,7 @@ enum WindowAccess {
         var token: [UInt32] = [UInt32(bitPattern: pid), 0, 0x636f636f, 0, 0]
         let deadline = DispatchTime.now() + .milliseconds(100)
         for index: UInt32 in 0..<4096 {
-            if DispatchTime.now() >= deadline { break }
+            if DispatchTime.now() >= deadline || (index % 64 == 0 && !current()) { break }
             token[3] = index
             let data = token.withUnsafeBytes { Data($0) }
             guard let candidate = fromToken(data as CFData)?.takeRetainedValue(),
@@ -44,14 +53,23 @@ enum WindowAccess {
         return nil
     }
 
-    static func raise(_ window: AXUIElement) {
+    static func raise(_ window: AXUIElement, while current: () -> Bool) -> Bool {
+        guard current() else { return false }
         AXUIElementSetMessagingTimeout(window, 0.25)
         var minimized: CFTypeRef?
         AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minimized)
-        if minimized as? Bool == true {
+        if minimized as? Bool == true, current() {
             AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
         }
-        AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        guard current() else { return false }
+        let raised = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        guard current() else { return false }
+        let main = AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        guard current() else { return false }
+        if raised == .success && main == .success { return true }
+        // 有的应用能置前但不支持写 AXMain，操作超时也可能已生效。
+        var focused: CFTypeRef?
+        return AXUIElementCopyAttributeValue(window, kAXFocusedAttribute as CFString, &focused) == .success
+            && focused as? Bool == true
     }
 }

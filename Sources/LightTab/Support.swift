@@ -13,6 +13,8 @@ enum Keys {
     static let escape = 53
     static let left = 123
     static let right = 124
+    static let down = 125
+    static let up = 126
     static let h = 4
     static let q = 12
 }

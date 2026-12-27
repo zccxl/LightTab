@@ -7,93 +7,206 @@ import ApplicationServices
 enum DockActivator {
     /// AX 是跨进程同步调用，放到后台队列，不占用处理键盘事件的主线程
     private static let queue = DispatchQueue(label: "com.zxl.LightTab.dock", qos: .userInteractive)
-    private static var request = 0
     private static let recentItems: NSCache<NSString, AXUIElement> = {
         let items = NSCache<NSString, AXUIElement>()
         items.countLimit = 16
         return items
     }()
 
-    /// Dock 按钮只能定位应用。同一应用的不同桌面或同一路径多开时，先激活进程，再让目标窗口成为主窗口。
-    static func activate(_ entry: AppEntry) {
-        request &+= 1
-        let current = request
-        let app = entry.app
-        guard let number = entry.targetWindow else { return activate(app) }
-        if app.isHidden { app.unhide() }
-        queue.async {
-            let window = WindowAccess.window(pid: app.processIdentifier, number: number)
-            DispatchQueue.main.async {
-                guard current == request, !app.isTerminated else { return }
-                guard let window else { return activate(app) }
-                if !app.isActive {
-                    if #available(macOS 14.0, *) { app.activate() }
-                    else { app.activate(options: []) }
-                }
-                raiseWhenActive(window, app: app, current: current, retries: 15)
+    /// 普通和精确跳转共用一个代次。查找、按压、置前、降级之间都可能有新的选择。
+    final class Request {
+        private static let lock = NSLock()
+        private static var generation: UInt64 = 0
+        private let number: UInt64
+
+        init() {
+            number = Self.lock.withLock {
+                Self.generation &+= 1
+                return Self.generation
+            }
+        }
+
+        static func cancel() {
+            lock.withLock { generation &+= 1 }
+        }
+
+        var current: Bool { Self.lock.withLock { number == Self.generation } }
+
+        func enqueue(on queue: DispatchQueue, _ action: @escaping () -> Void) {
+            queue.async { [self] in
+                guard current else { return }
+                action()
             }
         }
     }
 
-    private static func raiseWhenActive(_ window: AXUIElement, app: NSRunningApplication, current: Int, retries: Int) {
-        guard current == request, !app.isTerminated else { return }
-        if app.isActive {
-            queue.async { WindowAccess.raise(window) }
-        } else if retries > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
-                raiseWhenActive(window, app: app, current: current, retries: retries - 1)
-            }
-        } else {
-            activate(app)
-        }
-    }
-
-    /// 把应用切到前台：按下它的 Dock 图标，Dock 上找不到时才降级
     static func activate(_ app: NSRunningApplication) {
-        #if DEBUG
-        logger.debug("activate \(app.localizedName ?? "?")")
-        #endif
+        activate(AppEntry(app: app, windowCount: 1, onscreenCount: 0)) { _ in }
+    }
+
+    static func activate(_ entry: AppEntry, completion: @escaping (Bool) -> Void = { _ in }) {
+        let request = Request()
+        let app = entry.app
+        guard !app.isTerminated else { return completion(false) }
         if app.isHidden { app.unhide() }
-        // AX 按下 Dock 图标 = 完整的用户级激活（正确切换 Space、退出全屏 Space、还原最小化）。
-        // 实测 LS openApplication / activate() / AXRaise 从后台 accessory 应用发起时，
-        // 都只会在原桌面置顶窗口、不切换视图
-        press(app) { pressed in
-            guard !pressed, !app.isTerminated else { return }
-            #if DEBUG
-            logger.debug("dock item not found, falling back to LaunchServices")
-            #endif
-            if let url = app.bundleURL {
-                let conf = NSWorkspace.OpenConfiguration()
-                conf.activates = true
-                NSWorkspace.shared.openApplication(at: url, configuration: conf) { _, error in
-                    #if DEBUG
-                    if let error { logger.debug("LaunchServices error: \(error.localizedDescription)") }
-                    #endif
+        guard let number = entry.targetWindow else {
+            return activateApp(entry, request, completion)
+        }
+        request.enqueue(on: queue) {
+            let window = WindowAccess.window(pid: app.processIdentifier, number: number, current: { request.current })
+            request.enqueue(on: .main) {
+                guard !app.isTerminated else { return completion(false) }
+                // 用户明确指定了普通窗口。它已关闭时不能把同一进程的其他窗口顶上来。
+                guard let window else {
+                    if entry.choice != nil { return completion(false) }
+                    return activateApp(entry, request, completion)
                 }
-            } else if #available(macOS 14.0, *) {
-                app.activate()
-            } else {
-                app.activate(options: [.activateAllWindows])
+                if !app.isActive { activateProcess(app) }
+                whenActive(app, request) { active in
+                    guard active else {
+                        if entry.choice != nil { return completion(false) }
+                        return activateApp(entry, request, completion)
+                    }
+                    request.enqueue(on: queue) {
+                        guard WindowAccess.number(of: window) == number else {
+                            return request.enqueue(on: .main) { completion(false) }
+                        }
+                        let raised = WindowAccess.raise(window, while: { request.current && app.isActive })
+                        let focused = entry.choice == nil || WindowAccess.focusedNumber(pid: app.processIdentifier) == number
+                        request.enqueue(on: .main) {
+                            completion(raised && focused && app.isActive && !app.isTerminated)
+                        }
+                    }
+                }
             }
         }
     }
 
-    /// 按下该应用的 Dock 图标，完成后在主线程回调是否成功
-    static func press(_ app: NSRunningApplication, completion: @escaping (Bool) -> Void) {
-        queue.async {
-            var pressed = false
-            if let item = item(for: app) {
-                AXUIElementSetMessagingTimeout(item, 2)
-                pressed = AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
-                // 缓存的元素下次还要读取属性，长超时只用于本次按下。
+    /// 只在实际到达前台后确认历史。等待发生在按压之后，不阻塞下一次操作。
+    private static func whenActive(_ app: NSRunningApplication, _ request: Request,
+                                   retries: Int = 15, _ done: @escaping (Bool) -> Void) {
+        guard request.current else { return }
+        if app.isTerminated { return done(false) }
+        if app.isActive, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
+            return done(true)
+        }
+        guard retries > 0 else { return done(false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
+            whenActive(app, request, retries: retries - 1, done)
+        }
+    }
+
+    private static func activateProcess(_ app: NSRunningApplication) {
+        if #available(macOS 14.0, *) { app.activate() }
+        else { app.activate(options: []) }
+    }
+
+    /// 按 Dock 图标能跨桌面并还原最小化窗口。多个进程共用同一路径时只能按进程激活。
+    private static func activateApp(_ entry: AppEntry, _ request: Request, _ completion: @escaping (Bool) -> Void) {
+        let app = entry.app
+        guard request.current, !app.isTerminated else { return completion(false) }
+        let remote = entry.targetWindow == nil ? entry.otherSpaceWindow : nil
+        let source = remote == nil ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let started = remote == nil ? 0 : ProcessInfo.processInfo.systemUptime
+        func confirmed(_ active: Bool) {
+            guard let remote else {
+                // 降级到应用级激活时，没有证据表明到达了指定窗口。
+                return completion(active && entry.targetWindow == nil)
+            }
+            confirmSpaceChange(app, window: remote, source: source, started: started,
+                               request: request, completion: completion)
+        }
+        if entry.multipleInstances {
+            activateProcess(app)
+            return whenActive(app, request, confirmed)
+        }
+        press(app, request: request) { result in
+            resolvePress(result, app: app, request: request, confirmed: confirmed) {
+                if let url = app.bundleURL {
+                    let config = NSWorkspace.OpenConfiguration()
+                    config.activates = true
+                    NSWorkspace.shared.openApplication(at: url, configuration: config) { _, _ in
+                        request.enqueue(on: .main) { whenActive(app, request, confirmed) }
+                    }
+                } else {
+                    activateProcess(app)
+                    whenActive(app, request, confirmed)
+                }
+            }
+        }
+    }
+
+    /// 跨空间动画中短暂成为前台，不能说明动画结束时仍能接收键盘输入。
+    /// 只在目标已出现在屏幕上、焦点仍在出发应用且用户没有新操作时补一次进程激活。
+    private static func confirmSpaceChange(_ app: NSRunningApplication, window: Int, source: pid_t?,
+                                           started: TimeInterval, request: Request,
+                                           completion: @escaping (Bool) -> Void) {
+        let elapsed = ProcessInfo.processInfo.systemUptime - started
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, 0.42 - elapsed)) {
+            guard request.current else { return }
+            guard !app.isTerminated, !app.isHidden else { return completion(false) }
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            if front == app.processIdentifier && app.isActive { return completion(true) }
+            guard let source, front == source else { return completion(false) }
+            request.enqueue(on: queue) {
+                let visible = AppEnumerator.allWindows().contains {
+                    $0.number == window && $0.pid == app.processIdentifier && $0.onscreen
+                }
+                request.enqueue(on: .main) {
+                    let age = ProcessInfo.processInfo.systemUptime - started
+                    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                    let events: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown,
+                                                 .otherMouseDown, .mouseMoved, .scrollWheel]
+                    let idle = events.map {
+                        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0)
+                    }.min() ?? 0
+                    guard visible, !app.isTerminated, !app.isHidden,
+                          canRestoreFocus(source: source, front: front, age: age, idle: idle) else { return completion(false) }
+                    activateProcess(app)
+                    whenActive(app, request, completion)
+                }
+            }
+        }
+    }
+
+    static func canRestoreFocus(source: pid_t, front: pid_t?, age: TimeInterval, idle: TimeInterval) -> Bool {
+        front == source && age <= 0.65 && idle >= age
+    }
+
+    /// 超时也可能已经生效。先等前台通知，只允许仍有效且未到达的请求补跳。
+    static func resolvePress(_ result: AXError, app: NSRunningApplication, request: Request,
+                             confirmed: @escaping (Bool) -> Void, fallback: @escaping () -> Void) {
+        let retries = result == .success || result == .cannotComplete ? 15 : 0
+        whenActive(app, request, retries: retries) { active in
+            if !active, result != .success, !app.isTerminated {
+                fallback()
+            } else {
+                confirmed(active)
+            }
+        }
+    }
+
+    private static func press(_ app: NSRunningApplication, request: Request, completion: @escaping (AXError) -> Void) {
+        request.enqueue(on: queue) {
+            var result = AXError.noValue
+            if let item = item(for: app), request.current, !app.isTerminated {
+                AXUIElementSetMessagingTimeout(item, 0.35)
+                if request.current { result = AXUIElementPerformAction(item, kAXPressAction as CFString) }
                 AXUIElementSetMessagingTimeout(item, 0)
-                if !pressed, let url = app.bundleURL {
+                if result != .success, let url = app.bundleURL {
                     recentItems.removeObject(forKey: canonicalPath(url) as NSString)
                 }
             }
-            DispatchQueue.main.async { completion(pressed) }
+            let reply = result
+            request.enqueue(on: .main) { completion(reply) }
         }
     }
+
+    #if DEBUG
+    static func press(_ app: NSRunningApplication, completion: @escaping (Bool) -> Void) {
+        press(app, request: Request()) { completion($0 == .success) }
+    }
+    #endif
 
     /// 按应用包路径匹配。名字不可靠：按前缀比会把 QQ 认成 QQ音乐；
     /// VS Code 在 Dock 上叫 “Visual Studio Code”、进程名却是 “Code”，根本对不上。

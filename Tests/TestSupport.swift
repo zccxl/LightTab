@@ -223,19 +223,23 @@ final class Bench {
     var mouse = NSPoint.zero
     private var order: [DummyApp] = []
 
-    init(_ apps: [DummyApp], neverQuit: DummyApp? = nil, jumpsForReal: Bool = false) {
+    init(_ apps: [DummyApp], neverQuit: DummyApp? = nil, jumpsForReal: Bool = false,
+         screen: NSScreen? = testScreen) {
         var environment = SwitcherEnvironment.live
-        environment.apps = { mru, ready in
-            let all = AppEnumerator.appsWithWindows(mru: mru, excludePid: getpid())
+        environment.apps = { ready in
+            let all = AppEnumerator.scan(excludePid: getpid())
             ready(all.filter { entry in apps.contains { $0.owns(entry.app) } })
         }
-        environment.screen = { testScreen }
+        environment.screen = { screen }
         environment.isCommandHeld = { [unowned self] in commandHeld }
         environment.mouseLocation = { [unowned self] in mouse }
         environment.neverQuit = Set([neverQuit?.process.bundleIdentifier].compactMap { $0 })
         if !jumpsForReal {
             environment.frontmostPid = { [unowned self] in order.first?.pid }
-            environment.activate = { [unowned self] in jumps.append($0.displayName) }
+            environment.activate = { [unowned self] entry, done in
+                jumps.append(entry.displayName)
+                done(false)
+            }
         }
         switcher = SwitcherController(mru: mru, environment: environment)
         switcher.testPanel.alphaValue = 0
@@ -248,7 +252,7 @@ final class Bench {
     var names: [String] { switcher.testNames }
     var selection: String? { switcher.testSelection }
     var state: String {
-        "列表 \(names) 选中 \(selection ?? "无") 橙点 \(switcher.testDots) 切换中 \(switcher.isActive) 面板 \(switcher.isPanelShown) 跳转 \(jumps)"
+        "列表 \(names) 选中 \(selection ?? "无") 标记 \(switcher.testIndicators) 切换中 \(switcher.isActive) 面板 \(switcher.isPanelShown) 跳转 \(jumps)"
     }
 
     /// 按下一个键，返回它是否被吞掉（没有传给前台应用）

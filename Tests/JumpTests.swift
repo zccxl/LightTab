@@ -24,8 +24,57 @@ func testJump() {
         check("跳到\(what)：\(Int(took)) 毫秒",
               front?.processIdentifier == app.pid && waitUntil(2) { app.isShowing }, "前台是 \(front?.localizedName ?? "?")")
     }
+    if idleSeconds() > Date().timeIntervalSince(started) { testOrdinaryWindows(plain, from: hidden) }
     if idleSeconds() > Date().timeIntervalSince(started) { testTwoProcesses(plain) }
     giveFocusBack(to: before)
+}
+
+private func testOrdinaryWindows(_ app: DummyApp, from source: DummyApp) {
+    func numbers() -> Set<Int> {
+        Set(AppEnumerator.allWindows().filter {
+            $0.pid == app.pid && $0.layer == 0 && $0.onscreen && $0.width >= 150 && $0.height >= 150
+        }.map(\.number))
+    }
+    let original = numbers()
+    app.send(.addWindow)
+    guard waitUntil(3, { numbers().count > original.count }),
+          let second = numbers().subtracting(original).first else {
+        return check("为展开测试新建第二个普通窗口", false)
+    }
+    defer { app.send(.destroy) }
+    DockActivator.activate(source.process)
+    guard waitUntil(2, { source.process.isActive }) else { return check("切换到展开测试的起点", false) }
+    let bench = Bench([source, app], jumpsForReal: true)
+    bench.open()
+    bench.select(app)
+    bench.press(Keys.down)
+    guard waitUntil(1, { bench.switcher.testTarget != nil && bench.names.count == 2 }) else {
+        bench.cancel()
+        return check("↓ 展开同一应用的两个普通窗口", false, bench.state)
+    }
+    check("↓ 展开同一应用的两个普通窗口，编号可区分", Set(bench.names).count == 2)
+    bench.press(Keys.up)
+    check("↑ 回到原来的应用列表", bench.selection == app.name && bench.names.contains(source.name))
+    app.send(.minimize)
+    guard waitUntil(2, { !numbers().contains(second) }) else {
+        bench.cancel()
+        return check("最小化第二个普通窗口", false)
+    }
+    spin(0.2)
+    bench.press(Keys.down)
+    guard waitUntil(1, { bench.switcher.testIndicators.contains(.minimized) }) else {
+        bench.cancel()
+        return check("再次展开同时列出可见和已最小化的普通窗口", false, bench.state)
+    }
+    for _ in 0..<bench.names.count where bench.switcher.testTarget != second { bench.press(Keys.tab) }
+    guard bench.switcher.testTarget == second else {
+        bench.cancel()
+        return check("Tab 选中已最小化的窗口", false, bench.state)
+    }
+    bench.releaseCommand()
+    check("松键还原对应的普通窗口并把键盘焦点交给它", waitUntil(2) {
+        app.process.isActive && numbers().contains(second) && WindowAccess.focusedNumber(pid: app.pid) == second
+    })
 }
 
 private func testTwoProcesses(_ first: DummyApp) {
@@ -54,5 +103,11 @@ private func testTwoProcesses(_ first: DummyApp) {
         DockActivator.activate(target)
         check("同路径应用多开，激活选中的进程", waitUntil(2) { process.isActive })
         spin(0.2)
+    }
+    // 使用一个不存在的窗口号，让精确查找失败，只能按进程回退。
+    if var missing = targets.first(where: { $0.id.pid == second.processIdentifier }) {
+        missing.targetWindow = -1
+        DockActivator.activate(missing)
+        check("同路径多开且窗口号失效时，按进程激活指定实例", waitUntil(2) { second.isActive })
     }
 }

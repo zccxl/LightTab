@@ -1,6 +1,14 @@
 import AppKit
 import ApplicationServices
 
+/// 测试应用和面板都在内建屏。只把明确的同屏方位计入结果。
+private func fullScreenOffsets(_ bench: Bench) -> [Int] {
+    bench.switcher.testIndicators.compactMap {
+        if case .spaces(let distance) = $0, distance != 0 { return distance }
+        return nil
+    }
+}
+
 /// 真的跨桌面跳转：在内建屏上临时建一个全屏假应用的桌面，来回跳几次，最后恢复原样。
 /// 只有一块屏幕时，切换的就是这块屏幕的桌面
 func testSpaces() {
@@ -18,18 +26,40 @@ func testSpaces() {
     func arrived(_ app: DummyApp, _ spaces: [Int]) -> Bool {
         waitUntil(3) { NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid && currentSpaces() == spaces }
     }
+    var selection = ""
     func jump(to app: DummyApp) {
         bench.open()
         bench.select(app, suffix: app === full ? " · " + L10n.text("window.full") : "")
+        selection = bench.state
         bench.releaseCommand()
     }
 
     jump(to: desk)
-    check("从全屏桌面跳回普通桌面", arrived(desk, home), "\(home) → \(currentSpaces())")
-    spin(0.5)
+    let returned = arrived(desk, home)
+    spin(0.55)
+    check("从全屏桌面跳回普通桌面，动画结束后焦点仍在目标应用",
+          returned && desk.process.isActive && currentSpaces() == home,
+          "\(away) → \(currentSpaces())，预期 \(home)，普通应用在前台 \(desk.process.isActive)，\(selection)")
     bench.open()
-    check("全屏在别的桌面上的应用：仍然列出，带橙点", bench.switcher.testDots == [full.name + " · " + L10n.text("window.full")], bench.state)
+    bench.select(full, suffix: " · " + L10n.text("window.full"))
+    let offsets = fullScreenOffsets(bench)
+    let detail = offsets.first.flatMap { WindowIndicator.spaces($0).detail }
+    check("其他空间的全屏窗口：角标和名称行显示同一方位",
+          offsets.count == 1 && detail.map { bench.switcher.testNameLabel?.stringValue.hasSuffix($0) == true } == true, bench.state)
     bench.cancel()
+    if let other = NSScreen.screens.first(where: { $0 != testScreen }) {
+        let external = Bench([desk, full], screen: other)
+        external.use(desk, full)
+        external.open()
+        let label = full.name + " · " + L10n.text("window.full")
+        external.select(full, suffix: " · " + L10n.text("window.full"))
+        check("面板换到外接屏：同一全屏目标改用跨屏标记和说明",
+              external.switcher.testPanel.screen == other
+                  && external.switcher.testNames(marked: .otherDisplay) == [label]
+                  && external.switcher.testNameLabel?.stringValue == WindowIndicator.otherDisplay.label(for: label),
+              external.state)
+        external.cancel()
+    }
     jump(to: full)
     check("跳到它所在的全屏桌面", arrived(full, away), "\(away) → \(currentSpaces())")
     spin(0.5)
@@ -84,12 +114,17 @@ private func testMixedSpaces() {
             return nil
         }
         spin(1)
-        DockActivator.activate(desk.process)
-        guard waitUntil(3, { currentSpaces() == home && desk.process.isActive }) else {
-            note("全屏已建立，未能切回测试桌面")
+        guard let destination = AppEnumerator.scan(excludePid: getpid()).first(where: { desk.owns($0.app) }) else {
+            note("全屏已建立，测试桌面的目标未出现在窗口列表中")
             return nil
         }
-        spin(0.5)
+        DockActivator.activate(destination)
+        let returned = waitUntil(3) { currentSpaces() == home && desk.process.isActive }
+        spin(0.55)
+        guard returned, currentSpaces() == home, desk.process.isActive else {
+            note("全屏已建立，切回原桌面 \(currentSpaces() == home)，普通应用仍在前台 \(desk.process.isActive)")
+            return nil
+        }
         return number
     }
     func jump(to number: Int, quick: Bool = false) -> Bool {
@@ -113,8 +148,9 @@ private func testMixedSpaces() {
         return check("建立同一应用的普通与全屏窗口", false)
     }
     bench.open()
-    check("同一应用的普通与全屏窗口分别列出，只有全屏带橙点",
-          bench.names.contains(app.name) && bench.names.count == 3 && bench.switcher.testDots == [app.name + " · " + L10n.text("window.full")], bench.state)
+    check("同一应用的普通与全屏窗口分别列出，只有全屏带方位",
+          bench.names.contains(app.name) && bench.names.count == 3 && fullScreenOffsets(bench).count == 1
+              && bench.switcher.testNames(marked: .visible).contains(app.name), bench.state)
     bench.cancel()
     check("选中全屏窗口后，键盘焦点落在对应窗口", jump(to: full))
     check("选中普通窗口后，键盘焦点回到普通窗口", jump(to: ordinary))
@@ -127,7 +163,7 @@ private func testMixedSpaces() {
     bench.open()
     let labels = bench.names.filter { $0.hasPrefix(app.name) }
     check("普通窗口一格，两个全屏窗口各一格，文字可区分",
-          labels.count == 3 && Set(labels).count == 3 && bench.switcher.testDots.count == 2, bench.state)
+          labels.count == 3 && Set(labels).count == 3 && Set(fullScreenOffsets(bench)).count == 2, bench.state)
     bench.cancel()
     check("第二个全屏窗口可单独激活", jump(to: second))
     check("两个全屏窗口间直接切换，焦点正确", jump(to: full))

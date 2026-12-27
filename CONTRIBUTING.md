@@ -40,8 +40,8 @@ If another copy is running elsewhere, quit it first.
 
 | Command | Requirements and effects |
 | --- | --- |
-| `./scripts/test.sh logic` | Window filtering, full-screen grouping, localized resources and offline update tests. Runs without a desktop or Accessibility. |
-| `./scripts/test.sh` | Interactive Mac and a terminal with Accessibility permission. Launches test apps, briefly installs an event tap and exercises the panel. |
+| `./scripts/test.sh logic` | Window filtering, regular window expansion and cancellation, Space indicators, Split View, VoiceOver message timing, switch timing, cache behavior, localized resources and offline updates. Runs without a desktop or Accessibility. |
+| `./scripts/test.sh` | Interactive Mac and a terminal allowed to control other apps. Launches test apps, briefly installs an event tap and exercises the panel. |
 | `./scripts/test.sh --full` | Also changes focus and Spaces, sends shortcuts and moves the pointer. Run while idle with the intended build installed and running. |
 | `./scripts/test.sh shots` | Also needs Screen Recording. Writes sample screenshots under `.build/regression/shots/`. |
 
@@ -65,7 +65,8 @@ from the same app, a hidden or minimized app, and a missing Space snapshot.
   by process and assigns each full-screen window its own recent-use entry.
   [SpaceProbe](Sources/LightTab/SpaceProbe.swift) uses dynamically resolved
   macOS symbols. [StowedWindows](Sources/LightTab/StowedWindows.swift) checks
-  ambiguous windows through Accessibility with a shared 24 ms wait budget.
+  ambiguous windows through Accessibility. Cold queries share a 40 ms deadline
+  and older cached results use a 24 ms deadline. Recent results return immediately.
 - [DockActivator](Sources/LightTab/DockActivator.swift) locates apps by
   bundle path. [WindowAccess](Sources/LightTab/WindowAccess.swift) resolves
   specific targets across Spaces. Check the app-level fallback after macOS
@@ -104,8 +105,8 @@ The debug executable also accepts `--axdiag`, `--jump`, `--show` and
 欢迎用中文提交问题和改动。请说明系统、版本、显示器、窗口状态和复现步骤，
 提交截图或日志前请隐去私密信息。编译方法见[中文首页](README.zh-CN.md)。
 
-先跑 `./scripts/test.sh logic` 检查窗口筛选、全屏排序、语言资源和更新逻辑。常规测试
-`./scripts/test.sh` 需要终端的辅助功能权限，会启动测试应用并短时接管快捷键。
+先跑 `./scripts/test.sh logic` 检查窗口筛选、展开与取消、全屏排序、分屏和跨屏方位、旁白播报时机、快切时序、缓存、语言资源和更新逻辑。常规测试
+`./scripts/test.sh` 需要终端有控制其他应用的权限，会启动测试应用并短时接管快捷键。
 `--full` 会切换桌面、发送按键、移动鼠标并测试正在运行的版本，请在空闲时运行。
 `shots` 还需要屏幕录制权限。检查输出中是否有跳过的组。
 提交改动时请注明跑过的测试和环境。

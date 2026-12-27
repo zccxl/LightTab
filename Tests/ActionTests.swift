@@ -27,13 +27,13 @@ func testActions() {
     bench.open()
     bench.select(hidden)
     bench.press(Keys.h)
-    check("⌘H：应用隐藏，图标出现橙点，不再有选中项",
-          waitUntil(2) { hidden.process.isHidden && switcher.testDots == [hidden.name] } && bench.selection == nil, bench.state)
+    check("⌘H：应用隐藏，图标出现隐藏标记，不再有选中项",
+          waitUntil(2) { hidden.process.isHidden && switcher.testNames(marked: .hidden) == [hidden.name] } && bench.selection == nil, bench.state)
     bench.releaseCommand()
     spin(0.3)
     check("⌘H 后松开 ⌘：留在原地，应用保持隐藏", bench.jumps.isEmpty && hidden.process.isHidden, bench.state)
     bench.open()
-    check("隐藏的应用仍然列出，带橙点", switcher.testDots == [hidden.name], bench.state)
+    check("隐藏的应用仍然列出，带隐藏标记", switcher.testNames(marked: .hidden) == [hidden.name], bench.state)
     bench.cancel()
 
     // ⌘Q
@@ -76,8 +76,8 @@ func testActions() {
     bench.select(stuck)
     bench.press(Keys.q)
     leaving.process.terminate()
-    check("别的应用退出：面板重排，橙点和变淡都还在",
-          waitUntil(4) { !bench.names.contains(leaving.name) } && switcher.testDots == [hidden.name] && isDimmed(stuck, in: switcher), bench.state)
+    check("别的应用退出：面板重排，隐藏标记和变淡都还在",
+          waitUntil(4) { !bench.names.contains(leaving.name) } && switcher.testNames(marked: .hidden) == [hidden.name] && isDimmed(stuck, in: switcher), bench.state)
     bench.hover(0, moving: 0)
     check("重排后图标正好落在静止的鼠标下：不抢选择", bench.selection == nil, bench.state)
     bench.hover(0, moving: 2)

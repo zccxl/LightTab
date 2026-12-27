@@ -8,14 +8,16 @@ func testSize() {
 
     func makeSwitcher(_ count: Int, on visible: NSScreen = screen) -> SwitcherController {
         var environment = SwitcherEnvironment.live
-        environment.apps = { _, ready in
+        environment.apps = { ready in
             ready((0..<count).map { AppEntry(app: SampleApp(icons[$0 % icons.count], pid: pid_t($0 + 1)), windowCount: 1, onscreenCount: 1) })
         }
         environment.screen = { visible }
         environment.frontmostPid = { 1 }
         environment.isCommandHeld = { true }
-        environment.activate = { _ in jumps += 1 }
-        let switcher = SwitcherController(mru: MRU(), environment: environment)
+        environment.activate = { _, _ in jumps += 1 }
+        let history = MRU()
+        for i in (0..<count).reversed() { history.touch(pid_t(i + 1)) }
+        let switcher = SwitcherController(mru: history, environment: environment)
         switcher.testPanel.alphaValue = 0
         switcher.testPanel.ignoresMouseEvents = true
         return switcher
@@ -86,12 +88,16 @@ func testSize() {
     check("……不拦截按键", !send(Keys.right, six, []) && !send(Keys.q, six))
     six.testTiles[3].onHover?()
     six.testTiles[3].onClick?()
+    check("预览图标不接受辅助功能按压", !six.testTiles[3].accessibilityPerformPress())
     check("……点图标不会跳转", jumps == 0 && six.isPreviewing)
     check("……这时按 ⌘Tab：照常开始切换", send(Keys.tab, six) && six.isActive && !six.isPreviewing && !six.testPanel.isVisible)
     six.preview()
     check("……切换当中不会再插进来预览", six.isActive && !six.isPreviewing)
     six.testReveal()
     check("……面板用的是新大小", six.testTiles.first?.frame.width == 138, "\(six.testTiles.first?.frame.width ?? 0)")
+    let selected = six.testTiles[1]
+    check("辅助功能能识别当前选中项和序号", selected.isAccessibilitySelected()
+          && selected.accessibilityLabel() == WindowIndicator.visible.accessibilityLabel(for: icons[1].name, index: 1, count: 6))
     _ = send(Keys.escape, six)
     six.preview()
     six.endPreview()
@@ -139,6 +145,8 @@ func testSize() {
     }
     six.endPreview()
     let sorted = costs.sorted(), median = sorted[sorted.count / 2]
-    check("拖动滑块跟手：每一步赶得上 60 帧（16 毫秒）", median < 16, "中位 \(median) 毫秒")
-    note(String(format: "每一步中位 %.1f 毫秒，95%% 在 %.1f 毫秒内", median, sorted[sorted.count * 95 / 100]))
+    let budget = 1000.0 / 60
+    check("拖动滑块时中位耗时低于一帧", median < budget, "中位 \(median) 毫秒")
+    note(String(format: "滑块中位 %.1f 毫秒，P95 %.1f 毫秒，超过 16.67 毫秒 %d/%d 次",
+                median, sorted[sorted.count * 95 / 100], costs.filter { $0 > budget }.count, costs.count))
 }
