@@ -234,12 +234,27 @@ func testStowedCache() {
     advance(2100, returning: nil)
     check("长时间无法复核时，过期空集退回未知状态", query(other) == nil)
 
-    let firstContact = StowedWindows { _, _ in
+    // usleep 只保证最短等待时间。CI 繁忙时实际返回可能晚于首次查询的 40 ms 截止时间。
+    // 固定缓存时钟，确保超时后的复查只能拿到同一次查询的结果。
+    let cacheTime = DispatchTime.now()
+    var answeredAt: DispatchTime?
+    let firstContact = StowedWindows(now: { cacheTime }) { _, _ in
         usleep(28_000)
+        clock.withLock { answeredAt = .now() }
         return StowedWindows.Answer()
     }
-    let closed = firstContact.check([10: [window]])
-    check("首次查询略慢时仍识别已关闭的窗口，避免误判为最小化", closed[10]?.numbers == [])
+    let deadline = DispatchTime.now() + .milliseconds(40)
+    let closed = firstContact.check([10: [window]])[10]
+    let returnedAt = DispatchTime.now()
+    if closed == nil {
+        let late = clock.withLock { (answeredAt ?? .distantFuture) >= deadline }
+        check("首次查询只有在等待满 40 毫秒且结果迟到时才可返回未知", returnedAt >= deadline && late)
+        check("首次查询超时后仍缓存已关闭窗口的结果", waitUntil(1) {
+            firstContact.check([10: [window]])[10]?.numbers == []
+        })
+    } else {
+        check("首次查询略慢时仍识别已关闭的窗口，避免误判为最小化", closed?.numbers == [])
+    }
 
     let gate = DispatchSemaphore(value: 0)
     let entered = DispatchSemaphore(value: 0)
