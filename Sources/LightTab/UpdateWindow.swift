@@ -2,6 +2,7 @@ import AppKit
 
 /// A modeless window keeps ⌘Tab usable while a request is running.
 final class UpdateWindow: NSWindowController, NSWindowDelegate {
+    var onClose: (() -> Void)?
     private let updates: UpdateController
     private var state: UpdateController.Presentation = .checking
     private let heading = NSTextField(labelWithString: "")
@@ -163,6 +164,10 @@ final class UpdateWindow: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         spinner.stopAnimation(nil)
         updates.cancelManualCheck()
-        DispatchQueue.main.async { NSApp.giveFocusBack() }
+        DispatchQueue.main.async { [weak self] in
+            guard self?.window?.isVisible != true else { return }
+            self?.onClose?()
+            NSApp.giveFocusBack()
+        }
     }
 }

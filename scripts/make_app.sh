@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-VERSION="1.9.0"
-BUILD="15"
+VERSION="1.9.1"
+BUILD="16"
 APP_DIR=dist/LightTab.app
 
 if [[ "$(uname -m)" != arm64 ]]; then
@@ -36,9 +36,12 @@ mkdir -p "$STAGED_APP/Contents/MacOS" "$STAGED_APP/Contents/Resources"
 # One dependency-free module. Build it directly with either Xcode or the
 # standalone Command Line Tools, without loading a SwiftPM manifest.
 BINARY="$STAGED_APP/Contents/MacOS/LightTab"
-swiftc -O -whole-module-optimization -swift-version 5 -module-name LightTab \
-    -target arm64-apple-macosx13.0 Sources/LightTab/*.swift -o "$BINARY"
-strip -S "$BINARY"
+swiftc -Osize -whole-module-optimization -lto=llvm-full -swift-version 5 -module-name LightTab \
+    -target arm64-apple-macosx13.0 \
+    -Xfrontend -disable-reflection-metadata -Xfrontend -disable-reflection-names \
+    -Xlinker -dead_strip -Xlinker -dead_strip_dylibs \
+    Sources/LightTab/*.swift -o "$BINARY"
+strip -Sx "$BINARY"
 cp -X Resources/AppIcon.icns LICENSE PRIVACY.md "$STAGED_APP/Contents/Resources/"
 for language in en zh-Hans; do
     strings="Sources/LightTab/Localization/$language.lproj/Localizable.strings"

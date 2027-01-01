@@ -12,7 +12,8 @@ cp -X docs/Install.txt "$IMAGE_ROOT/Install.txt"
 cp -X docs/Install.zh-CN.txt "$IMAGE_ROOT/使用说明.txt"
 
 DMG="LightTab-${VERSION}.dmg"
-hdiutil create -volname LightTab -srcfolder "$IMAGE_ROOT" -format UDZO "$WORK_DIR/$DMG" >/dev/null
+# LZMA + HFS+ avoids APFS metadata and UDZO padding; -layout NONE avoids a stale first chunk.
+hdiutil create -volname LightTab -fs HFS+ -layout NONE -srcfolder "$IMAGE_ROOT" -format ULMO "$WORK_DIR/$DMG" >/dev/null
 hdiutil verify "$WORK_DIR/$DMG" >/dev/null
 # Keep the rate-limit fallback in sync with the GitHub release notes.
 METADATA="$WORK_DIR/update.plist"

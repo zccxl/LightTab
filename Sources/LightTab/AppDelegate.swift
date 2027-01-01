@@ -18,13 +18,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isMenuOpen = false
     private let updates: UpdateController
     private var updateWindow: UpdateWindow?
-    private let checkItem = NSMenuItem(title: "", action: #selector(checkUpdates), keyEquivalent: "")
-    private let automaticItem = NSMenuItem(title: "", action: #selector(toggleAutomatic), keyEquivalent: "")
-    private let availableItem = NSMenuItem(title: "", action: #selector(showUpdate), keyEquivalent: "")
+    private var updateItems: (check: NSMenuItem, automatic: NSMenuItem, available: NSMenuItem)?
     // 懒创建：不弹权限引导就永远不构建这套窗口和约束
     private var onboarding: OnboardingWindowController?
     private func makeOnboarding() -> OnboardingWindowController {
         let controller = OnboardingWindowController()
+        controller.onClose = { [weak self] in self?.onboarding = nil }
         controller.checkInterception = { [weak self] in
             guard let self else { return .blocked }
             if self.syncTap() { return self.tap.receivedShortcut ? .active : .verifying }
@@ -64,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.handler = switcher
         switcher.scale = panelScale
         removeLegacyData()
-        buildMenu()
+        installStatusItem()
         updates.onChange = { [weak self] in self?.refreshUpdateMenu() }
         updates.present = { [weak self] state in
             // Only an explicit click brings the window forward. The user may have
@@ -154,10 +153,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - 菜单栏
 
-    private func buildMenu() {
-        let menu = statusItem?.menu ?? NSMenu()
-        menu.removeAllItems()
+    private func installStatusItem() {
+        let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.delegate = self
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "LightTab")
+        image?.isTemplate = true
+        item.button?.image = image
+        item.button?.imagePosition = .imageLeft
+        item.menu = menu
+        statusItem = item
+        refreshUpdateMenu()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu.numberOfItems == 0 { buildMenu(menu) }
+    }
+
+    private func buildMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
 
         let intercept = NSMenuItem(title: L10n.text("menu.replace"), action: #selector(toggleIntercept(_:)), keyEquivalent: "")
         let login = NSMenuItem(title: L10n.text("menu.login"), action: #selector(toggleLogin(_:)), keyEquivalent: "")
@@ -168,30 +183,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sizeView.onChange = { [weak self] in self?.resizePanel(to: $0) ?? false }
         size.view = sizeView
         let quit = NSMenuItem(title: L10n.text("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        automaticItem.title = L10n.text("update.auto")
-        automaticItem.toolTip = L10n.text("update.autoHelp")
+        let check = NSMenuItem(title: "", action: #selector(checkUpdates), keyEquivalent: "")
+        let automatic = NSMenuItem(title: L10n.text("update.auto"), action: #selector(toggleAutomatic), keyEquivalent: "")
+        automatic.toolTip = L10n.text("update.autoHelp")
+        let available = NSMenuItem(title: "", action: #selector(showUpdate), keyEquivalent: "")
 
         for item in [intercept, login, perm, languageMenu(), NSMenuItem.separator(), size,
-                     NSMenuItem.separator(), availableItem, checkItem, automaticItem,
+                     NSMenuItem.separator(), available, check, automatic,
                      NSMenuItem.separator(), mem, quit] {
             if item.action != nil && item !== quit { item.target = self }
             menu.addItem(item)
         }
-        menu.delegate = self
         interceptItem = intercept
         loginItem = login
         memoryItem = mem
         self.sizeView = sizeView
+        updateItems = (check, automatic, available)
 
-        if statusItem == nil {
-            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            let image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "LightTab")
-            image?.isTemplate = true
-            item.button?.image = image
-            item.button?.imagePosition = .imageLeft
-            item.menu = menu
-            statusItem = item
-        }
         refreshUpdateMenu()
     }
 
@@ -212,19 +220,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let raw = sender.representedObject as? String, let language = Language(rawValue: raw),
               language != Language.selection else { return }
         Language.selection = language
-        buildMenu()
+        if let menu = statusItem?.menu { buildMenu(menu) }
         onboarding?.localize()
         if updateWindow?.window?.isVisible == true { updateWindow?.render() }
     }
 
     private func refreshUpdateMenu() {
-        let version = updates.available?.version
-        automaticItem.state = updates.automatic ? .on : .off
-        checkItem.title = L10n.text(updates.checking ? "update.checking" : "update.check")
-        availableItem.isHidden = version == nil
-        if let version { availableItem.title = L10n.text("update.menuAvailable", version) }
-        statusItem?.button?.title = version == nil ? "" : "•"
-        statusItem?.button?.toolTip = version == nil ? "LightTab" : availableItem.title
+        let title = updates.available.map { L10n.text("update.menuAvailable", $0.version) }
+        statusItem?.button?.title = title == nil ? "" : "•"
+        statusItem?.button?.toolTip = title ?? "LightTab"
+        guard let updateItems else { return }
+        updateItems.automatic.state = updates.automatic ? .on : .off
+        updateItems.check.title = L10n.text(updates.checking ? "update.checking" : "update.check")
+        updateItems.available.isHidden = title == nil
+        if let title { updateItems.available.title = title }
     }
 
     @objc private func toggleAutomatic() { updates.automatic.toggle() }
@@ -238,7 +247,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func presentUpdate(_ state: UpdateController.Presentation, activate: Bool) {
-        if updateWindow == nil { updateWindow = UpdateWindow(updates: updates) }
+        if updateWindow == nil {
+            let controller = UpdateWindow(updates: updates)
+            controller.onClose = { [weak self] in self?.updateWindow = nil }
+            updateWindow = controller
+        }
         updateWindow?.show(state, activate: activate)
     }
 
@@ -329,7 +342,8 @@ extension AppDelegate {
     func testFireWatchdog() { watchdog?.fire() }
     var testMenu: NSMenu? { statusItem?.menu }
     func testBuildMenu() -> NSMenu? {
-        buildMenu()
+        if statusItem == nil { installStatusItem() }
+        if let menu = testMenu { menuNeedsUpdate(menu) }
         return testMenu
     }
     var testSizeView: PanelSizeView? { sizeView }

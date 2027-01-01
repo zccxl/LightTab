@@ -10,7 +10,9 @@ Spaces and expected target. Remove private titles and paths from attachments.
 Use a native Apple silicon shell and Xcode or Command Line Tools with Swift
 5.9 or newer. Run these commands from the project root. The app has no
 third-party dependencies. The release scripts compile the single module
-directly with `swiftc`. SwiftPM is used for the debug commands.
+directly with `swiftc`. Release and regression builds both use `-Osize`,
+whole-module optimization and full LLVM link-time optimization. SwiftPM
+is used for the debug commands.
 
 | Command | Output or effect |
 | --- | --- |
@@ -19,9 +21,18 @@ directly with `swiftc`. SwiftPM is used for the debug commands.
 | `./scripts/make_dmg.sh` | App, versioned DMG, `dist/SHA256SUMS.txt` and `dist/update.json` |
 | `./scripts/install.sh` | Build, replace the copy in Applications and launch it |
 
-For the app icon, run `swift scripts/make_icon.swift` and then
-`iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns`.
-Commit the generator and final ICNS together.
+Run `swift scripts/make_icon.swift` to regenerate the iconset and write
+the optimized `Resources/AppIcon.icns`. It uses the system Swift toolchain,
+`iconutil` and zlib, not an extra package. Small sizes keep the native
+iconutil encoding. At 128 pixels and up it renders at 16 bits per channel,
+smooths flat regions and encodes the gradient as a 256-color PNG with alpha.
+Check all ten sizes before committing the generator and final ICNS together:
+
+```sh
+work=$(mktemp -d)
+iconutil -c iconset Resources/AppIcon.icns -o "$work/decoded.iconset"
+ls -l "$work/decoded.iconset"
+```
 
 A clean checkout uses ad hoc signing. To choose a signing identity you own,
 set `LIGHTTAB_SIGN_IDENTITY` for the build, or use the local Git setting
@@ -63,12 +74,19 @@ from the same app, a hidden or minimized app, and a missing Space snapshot.
   commit a pending selection before the window snapshot arrives.
 - [AppEnumerator](Sources/LightTab/AppEnumerator.swift) groups normal windows
   by process and assigns each full-screen window its own recent-use entry.
+  Each scan reads fresh window and Space data. A bounded cache reuses up to
+  32 running app references, checking process identity and termination on lookup.
   [SpaceProbe](Sources/LightTab/SpaceProbe.swift) uses dynamically resolved
   macOS symbols. [StowedWindows](Sources/LightTab/StowedWindows.swift) checks
-  ambiguous windows through Accessibility. Cold queries share a 40 ms deadline
-  and older cached results use a 24 ms deadline. Recent results return immediately.
-- [DockActivator](Sources/LightTab/DockActivator.swift) locates apps by
-  bundle path. [WindowAccess](Sources/LightTab/WindowAccess.swift) resolves
+  ambiguous windows through Accessibility. Cold and expired queries share a
+  40 ms deadline. Valid cached answers return immediately and refresh in the
+  background. The Down-arrow expansion runs separately. A newer selection
+  cancels the previous request between reads and before delivery. Up to four
+  reads may be in flight; when all slots are busy only the latest request
+  waits. The UI still gives up after 500 ms.
+- [DockActivator](Sources/LightTab/DockActivator.swift) activates visible
+  ordinary apps directly and resolves Dock items by bundle path for restoration
+  and Space changes. [WindowAccess](Sources/LightTab/WindowAccess.swift) resolves
   specific targets across Spaces. Check the app-level fallback after macOS
   upgrades.
 

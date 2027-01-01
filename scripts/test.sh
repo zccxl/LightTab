@@ -42,7 +42,9 @@ SOURCES=()
 while IFS= read -r file; do SOURCES+=("$file"); done < <(find Sources/LightTab -name '*.swift' ! -name main.swift)
 TARGET="$(uname -m)-apple-macosx13.0" # 与 Package.swift 一致，否则控件的样式和正式版不同
 swiftc -O -target "$TARGET" Tests/DummyApp/main.swift -o "$OUT/dummy" & dummy=$!
-swiftc -O -target "$TARGET" -D TESTING "${SOURCES[@]}" Tests/*.swift -o "$OUT/lighttab-tests" & tests=$!
+swiftc -Osize -whole-module-optimization -lto=llvm-full -swift-version 5 -target "$TARGET" -D TESTING \
+    -Xfrontend -disable-reflection-metadata -Xfrontend -disable-reflection-names \
+    "${SOURCES[@]}" Tests/*.swift -o "$OUT/lighttab-tests" & tests=$!
 wait $dummy && wait $tests || { echo "❌ 编译失败"; exit 1; }
 
 FAILED=""

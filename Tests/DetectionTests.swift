@@ -38,6 +38,7 @@ func testWindowRules() {
     testWindowPositions()
     testWindowChoices()
     testWindowHistory()
+    testProcessCache()
     testSwitchTiming()
     testStowedCache()
 
@@ -47,6 +48,44 @@ func testWindowRules() {
     check("可见普通窗口最小为 40 点", qualifies(40) && !qualifies(39))
     check("置顶窗口至少 150 点", qualifies(150, layer: 1) && !qualifies(149, layer: 1))
     check("离屏小窗口需要进一步核实", !qualifies(64, onscreen: false) && qualifies(150, onscreen: false))
+
+    var direct = AppEntry(app: .current, windowCount: 1, onscreenCount: 1)
+    let directOrdinary = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    direct.isHidden = true
+    let directHidden = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    direct.isHidden = false
+    direct.isMinimized = true
+    let directMinimized = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    direct.isMinimized = false
+    direct.onscreenCount = 0
+    let directOffscreen = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    direct.onscreenCount = 1
+    direct.otherSpaceWindow = 7
+    let directOtherSpace = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    direct.otherSpaceWindow = nil
+    direct.targetWindow = 7
+    let directExact = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    direct.targetWindow = nil
+    direct.multipleInstances = true
+    let directMulti = DockActivator.usesDirectActivation(direct, wasHidden: false)
+    let directWasHidden = DockActivator.usesDirectActivation(
+        AppEntry(app: .current, windowCount: 1, onscreenCount: 1), wasHidden: true)
+    check("同屏可见普通应用直接激活，隐藏、最小化、其他桌面和精确窗口仍走 Dock",
+          directOrdinary && !directHidden && !directMinimized && !directOffscreen
+              && !directOtherSpace && !directExact && !directMulti && !directWasHidden)
+}
+
+private func testProcessCache() {
+    final class Process: NSRunningApplication, @unchecked Sendable {
+        var ended = false
+        override var processIdentifier: pid_t { getpid() }
+        override var isTerminated: Bool { ended }
+    }
+    let process = Process()
+    check("同一进程可以复用应用引用", AppEnumerator.testCachedApp(process, for: getpid()) === process)
+    check("不同进程号不能复用应用引用", AppEnumerator.testCachedApp(process, for: .max) !== process)
+    process.ended = true
+    check("进程退出后即使进程号相同也不复用旧引用", AppEnumerator.testCachedApp(process, for: getpid()) !== process)
 }
 
 private func testWindowHistory() {
@@ -63,6 +102,14 @@ private func testWindowHistory() {
         history.sort(&copy)
         return copy.map(\.id)
     }
+    let unknown = AppEntry(app: SampleApp(("Alpha", NSImage()), pid: 900004), windowCount: 1, onscreenCount: 1)
+    history.recordFront(a.id, in: [c, b, a])
+    history.recordFront(b.id, in: [c, a])
+    check("已知目标优先，未记录的应用按名称排列，同名时保留窗口顺序",
+          order([c, b, unknown, a]) == [a.id, unknown.id, c.id, b.id])
+    history.touch(b.id)
+    check("同一应用新增全屏窗口后仍可分别匹配普通和全屏目标",
+          order([other, full, a, b]) == [b.id, a.id, other.id, full.id])
     for entry in [c, b, a] { history.touch(entry.id) }
     check("只知道进程号时，唯一的全屏窗口继承应用名次", order([a, c, full]) == [a.id, full.id, c.id])
     for entry in [other, c, full, a] { history.touch(entry.id) }
@@ -143,6 +190,10 @@ func testDetection() {
     }
     DockActivator.testCacheItem(AXUIElementCreateSystemWide(), for: plain.process)
     check("旧 Dock 元素读不到路径时，重新查找图标", dockTitle(plain) == "LTPlain")
+    let obsolete = DockActivator.Request()
+    DockActivator.Request.cancel()
+    check("过期跳转不再查询或使用缓存的 Dock 图标",
+          DockActivator.item(for: plain.process, request: obsolete) == nil && dockTitle(plain) == "LTPlain")
     let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }
     let missing = running.filter { DockActivator.item(for: $0) == nil && !$0.isTerminated }.map { $0.localizedName ?? "?" }
     check("Dock 图标：正在运行的 \(running.count) 个应用全都能找到", missing.isEmpty, "找不到 \(missing)")

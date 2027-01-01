@@ -47,6 +47,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     private var nameLabel: NSTextField?
     private var panelScreen: NSScreen?
     private var panelDisplay: String?
+    private var panelCleanup: DispatchWorkItem?
     private var announcement: DispatchWorkItem?
     private var voiceOverEnabled = false
     private var tiles: [TileView] = []
@@ -273,6 +274,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         guard panelScreen != nil else { return }
         startMonitors()
         #endif
+        cancelPanelCleanup()
         isActive = true
         if let pending {
             // 上一次已松键，查询尚未返回。共用这份快照，保留上一次已确认的选择。
@@ -288,6 +290,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
             guard let self, self.pending === request else { return }
             self.pending = nil
             self.receive(apps, for: request)
+            self.schedulePanelCleanup()
         }
     }
 
@@ -414,13 +417,39 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         panelDisplay = nil
         windowList = nil
         windowNotice = nil
-        panel?.orderOut(nil)
+        if panel?.isVisible == true { panel?.orderOut(nil) }
         // 立即释放图标与视图，不把上一次呼出的内容留到下次
         tiles.forEach { $0.removeFromSuperview() }
         tiles.removeAll()
         entries.removeAll()
         quitting.removeAll()
         fillsScreen = false
+        schedulePanelCleanup()
+    }
+
+    /// 面板闲置一段时间后释放窗口和材质层，避免常驻进程一直保留 WindowServer 与图层缓存。
+    /// 快速连续切换时任务会被取消，面板继续复用。
+    private func cancelPanelCleanup() {
+        panelCleanup?.cancel()
+        panelCleanup = nil
+    }
+
+    private func schedulePanelCleanup() {
+        guard panel != nil, !isActive, !isPreviewing, pending == nil, panelCleanup == nil else { return }
+        let cleanup = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.panelCleanup = nil
+            guard !self.isActive, !self.isPreviewing, self.pending == nil,
+                  self.panel?.isVisible != true else { return }
+            self.panel?.close()
+            self.panel = nil
+            self.effectView = nil
+            self.nameLabel = nil
+            self.panelScreen = nil
+            self.panelDisplay = nil
+        }
+        panelCleanup = cleanup
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: cleanup)
     }
 
     // MARK: - 调大小时的预览
@@ -428,6 +457,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
     /// 按现在的 `scale` 摆出面板，不被菜单挡住。这不是一次切换：不接管按键，点它、松开 ⌘ 都不会跳转
     func preview(avoiding menuFrame: NSRect? = nil, onReady: (() -> Void)? = nil) {
         guard !isActive, pending == nil else { return }
+        cancelPanelCleanup()
         self.menuFrame = menuFrame
         if isPreviewing {
             if !entries.isEmpty { layoutPanel() }
@@ -762,11 +792,14 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         let frame = NSRect(x: (visible.midX - width / 2).rounded(), y: panelY(height: height, in: visible).rounded(),
                            width: width, height: height)
         let corner = Metrics.corner * scale
-        if reuse, panel.frame == frame, panel.contentView?.layer?.cornerRadius == corner { return }
-        panel.setFrame(frame, display: false)
-        panel.contentView?.layer?.cornerRadius = corner
+        let frameChanged = panel.frame != frame
+        let cornerChanged = panel.contentView?.layer?.cornerRadius != corner
+        if reuse, !frameChanged, !cornerChanged { return }
+        if frameChanged { panel.setFrame(frame, display: false) }
+        if cornerChanged { panel.contentView?.layer?.cornerRadius = corner }
 
         let left = (width - content) / 2
+        var icons: [pid_t: NSImage?] = [:]
         for (i, entry) in entries.enumerated() {
             let origin = NSPoint(x: (left + CGFloat(i) * step).rounded(), y: pad + nameRow)
             if reuse {
@@ -775,7 +808,15 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
                 continue
             }
             let indicator = entry.indicator(on: panelDisplay)
-            let view = TileView(name: entry.spokenName(for: indicator), icon: entry.app.icon, size: tile,
+            let pid = entry.app.processIdentifier
+            let icon: NSImage?
+            if let cached = icons[pid] {
+                icon = cached
+            } else {
+                icon = entry.app.icon
+                icons.updateValue(icon, forKey: pid)
+            }
+            let view = TileView(name: entry.spokenName(for: indicator), icon: icon, size: tile,
                                 indicator: indicator, isFullScreen: entry.fullScreenIndex != nil,
                                 index: i, count: entries.count, windowNumber: entry.choice?.index)
             view.setFrameOrigin(origin)
@@ -792,7 +833,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
             tiles.append(view)
         }
         refreshSelection()
-        panel.invalidateShadow()
+        if frameChanged || cornerChanged { panel.invalidateShadow() }
     }
 
     private func refreshSelection() {
@@ -808,8 +849,8 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
         nameLabel.lineBreakMode = entry?.fullScreenIndex == nil && entry?.choice == nil && tile.indicator == .visible
             ? .byTruncatingTail : .byTruncatingMiddle
         nameLabel.stringValue = windowMessage ?? entry?.caption(for: tile.indicator) ?? ""
-        nameLabel.sizeToFit()
-        let inset = Metrics.nameInset * nameScale, size = nameLabel.frame.size
+        let inset = Metrics.nameInset * nameScale
+        let size = nameLabel.cell?.cellSize ?? nameLabel.fittingSize
         let width = min(size.width.rounded(.up), host.bounds.width - inset * 2)
         let x = min(max(tile.frame.midX - width / 2, inset), host.bounds.width - inset - width)
         // 图标下方的空白，名字上面留四成、下面留六成
@@ -872,6 +913,7 @@ final class SwitcherController: NSObject, HotkeyTapHandling {
 #if TESTING
 // 回归测试的观察口（见 Tests/），不会编译进正式版
 extension SwitcherController {
+    var testHasPanel: Bool { panel != nil }
     var testNames: [String] { entries.map(\.displayName) }
     var testTiles: [TileView] { tiles }
     var testTarget: Int? {

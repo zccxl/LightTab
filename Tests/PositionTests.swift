@@ -2,6 +2,13 @@ import AppKit
 
 /// 使用与系统同形的快照，测试空间顺序、分屏关系及异常数据，不切换用户的桌面。
 func testWindowPositions() {
+    check("空间窗口号去重，空列表仍是有效结果",
+          SpaceProbe.windowNumbers(in: [10, 11, 10] as CFArray) == [10, 11]
+              && SpaceProbe.windowNumbers(in: [] as CFArray) == [])
+    check("空间成员含非整数或无效字段时放弃整次结果",
+          SpaceProbe.windowNumbers(in: [10, 11.5] as CFArray) == nil
+              && SpaceProbe.windowNumbers(in: [10, NSNull()] as CFArray) == nil
+              && SpaceProbe.windowNumbers(in: [NSNumber(value: UInt64.max)] as CFArray) == nil)
     let screen = "AAAAAAAA-1111-2222-3333-000000000001"
     let second = "BBBBBBBB-1111-2222-3333-000000000002"
     let app = SampleApp(("Browser", NSImage()), pid: 91)

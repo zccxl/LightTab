@@ -98,6 +98,11 @@ func testSize() {
     let selected = six.testTiles[1]
     check("辅助功能能识别当前选中项和序号", selected.isAccessibilitySelected()
           && selected.accessibilityLabel() == WindowIndicator.visible.accessibilityLabel(for: icons[1].name, index: 1, count: 6))
+    let initialSubviews = selected.subviews.count
+    for _ in 0..<2 { selected.markHidden(name: icons[1].name, index: 1, count: 6) }
+    check("普通图标隐藏后只添加一个角标，同步更新旁白",
+          selected.subviews.count == initialSubviews + 1 && selected.indicator == .hidden
+              && selected.accessibilityLabel() == WindowIndicator.hidden.accessibilityLabel(for: icons[1].name, index: 1, count: 6))
     _ = send(Keys.escape, six)
     six.preview()
     six.endPreview()
@@ -149,4 +154,10 @@ func testSize() {
     check("拖动滑块时中位耗时低于一帧", median < budget, "中位 \(median) 毫秒")
     note(String(format: "滑块中位 %.1f 毫秒，P95 %.1f 毫秒，超过 16.67 毫秒 %d/%d 次",
                 median, sorted[sorted.count * 95 / 100], costs.filter { $0 > budget }.count, costs.count))
+    check("预览结束后保留面板供连续切换，空闲后释放", six.testHasPanel && waitUntil(14) { !six.testHasPanel })
+    six.testPanel.alphaValue = 0
+    six.testPanel.ignoresMouseEvents = true
+    six.preview()
+    check("空闲释放后重新建立面板和图标", six.testPanel.isVisible && six.testTiles.count == 6)
+    six.endPreview()
 }

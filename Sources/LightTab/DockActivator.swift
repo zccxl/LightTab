@@ -7,6 +7,7 @@ import ApplicationServices
 enum DockActivator {
     /// AX 是跨进程同步调用，放到后台队列，不占用处理键盘事件的主线程
     private static let queue = DispatchQueue(label: "com.zxl.LightTab.dock", qos: .userInteractive)
+    private static let activationPollAttempts = 20
     private static let recentItems: NSCache<NSString, AXUIElement> = {
         let items = NSCache<NSString, AXUIElement>()
         items.countLimit = 16
@@ -48,9 +49,10 @@ enum DockActivator {
         let request = Request()
         let app = entry.app
         guard !app.isTerminated else { return completion(false) }
-        if app.isHidden { app.unhide() }
+        let wasHidden = app.isHidden
+        if wasHidden { app.unhide() }
         guard let number = entry.targetWindow else {
-            return activateApp(entry, request, completion)
+            return activateApp(entry, request, wasHidden: wasHidden, completion)
         }
         request.enqueue(on: queue) {
             let window = WindowAccess.window(pid: app.processIdentifier, number: number, current: { request.current })
@@ -84,25 +86,30 @@ enum DockActivator {
 
     /// 只在实际到达前台后确认历史。等待发生在按压之后，不阻塞下一次操作。
     private static func whenActive(_ app: NSRunningApplication, _ request: Request,
-                                   retries: Int = 15, _ done: @escaping (Bool) -> Void) {
+                                   retries: Int = activationPollAttempts,
+                                   _ done: @escaping (Bool) -> Void) {
         guard request.current else { return }
         if app.isTerminated { return done(false) }
         if app.isActive, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
             return done(true)
         }
         guard retries > 0 else { return done(false) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
+        let interval = retries > 15 ? 0.003 : 0.009
+        DispatchQueue.main.asyncAfter(deadline: .now() + interval) {
             whenActive(app, request, retries: retries - 1, done)
         }
     }
 
-    private static func activateProcess(_ app: NSRunningApplication) {
-        if #available(macOS 14.0, *) { app.activate() }
-        else { app.activate(options: []) }
+    @discardableResult
+    private static func activateProcess(_ app: NSRunningApplication) -> Bool {
+        if #available(macOS 14.0, *) { return app.activate() }
+        return app.activate(options: [])
     }
 
     /// 按 Dock 图标能跨桌面并还原最小化窗口。多个进程共用同一路径时只能按进程激活。
-    private static func activateApp(_ entry: AppEntry, _ request: Request, _ completion: @escaping (Bool) -> Void) {
+    private static func activateApp(_ entry: AppEntry, _ request: Request,
+                                    wasHidden: Bool = false,
+                                    _ completion: @escaping (Bool) -> Void) {
         let app = entry.app
         guard request.current, !app.isTerminated else { return completion(false) }
         let remote = entry.targetWindow == nil ? entry.otherSpaceWindow : nil
@@ -120,6 +127,10 @@ enum DockActivator {
             activateProcess(app)
             return whenActive(app, request, confirmed)
         }
+        if usesDirectActivation(entry, wasHidden: wasHidden), activateProcess(app) {
+            return whenActive(app, request, confirmed)
+        }
+        guard !app.isTerminated else { return completion(false) }
         press(app, request: request) { result in
             resolvePress(result, app: app, request: request, confirmed: confirmed) {
                 if let url = app.bundleURL {
@@ -149,8 +160,8 @@ enum DockActivator {
             if front == app.processIdentifier && app.isActive { return completion(true) }
             guard let source, front == source else { return completion(false) }
             request.enqueue(on: queue) {
-                let visible = AppEnumerator.allWindows().contains {
-                    $0.number == window && $0.pid == app.processIdentifier && $0.onscreen
+                let visible = AppEnumerator.allWindows(onlyPid: app.processIdentifier).contains {
+                    $0.number == window && $0.onscreen
                 }
                 request.enqueue(on: .main) {
                     let age = ProcessInfo.processInfo.systemUptime - started
@@ -173,10 +184,16 @@ enum DockActivator {
         front == source && age <= 0.65 && idle >= age
     }
 
+    /// 当前桌面已有可见普通窗口时可直接按进程激活；其余情况仍走 Dock/AX。
+    static func usesDirectActivation(_ entry: AppEntry, wasHidden: Bool) -> Bool {
+        entry.targetWindow == nil && entry.otherSpaceWindow == nil && !entry.multipleInstances
+            && entry.onscreenCount > 0 && !entry.isMinimized && !entry.isHidden && !wasHidden
+    }
+
     /// 超时也可能已经生效。先等前台通知，只允许仍有效且未到达的请求补跳。
     static func resolvePress(_ result: AXError, app: NSRunningApplication, request: Request,
                              confirmed: @escaping (Bool) -> Void, fallback: @escaping () -> Void) {
-        let retries = result == .success || result == .cannotComplete ? 15 : 0
+        let retries = result == .success || result == .cannotComplete ? activationPollAttempts : 0
         whenActive(app, request, retries: retries) { active in
             if !active, result != .success, !app.isTerminated {
                 fallback()
@@ -189,7 +206,7 @@ enum DockActivator {
     private static func press(_ app: NSRunningApplication, request: Request, completion: @escaping (AXError) -> Void) {
         request.enqueue(on: queue) {
             var result = AXError.noValue
-            if let item = item(for: app), request.current, !app.isTerminated {
+            if let item = item(for: app, request: request), request.current, !app.isTerminated {
                 AXUIElementSetMessagingTimeout(item, 0.35)
                 if request.current { result = AXUIElementPerformAction(item, kAXPressAction as CFString) }
                 AXUIElementSetMessagingTimeout(item, 0)
@@ -210,7 +227,8 @@ enum DockActivator {
 
     /// 按应用包路径匹配。名字不可靠：按前缀比会把 QQ 认成 QQ音乐；
     /// VS Code 在 Dock 上叫 “Visual Studio Code”、进程名却是 “Code”，根本对不上。
-    static func item(for app: NSRunningApplication) -> AXUIElement? {
+    static func item(for app: NSRunningApplication, request: Request? = nil) -> AXUIElement? {
+        guard request?.current != false else { return nil }
         let path = app.bundleURL.map(canonicalPath)
         func matches(_ item: AXUIElement) -> Bool {
             guard let path else { return false }
@@ -220,19 +238,29 @@ enum DockActivator {
         // Dock 重排、重启后旧元素可能失效。每次都重新核对路径，失败时再遍历当前列表。
         if let path, let cached = recentItems.object(forKey: path as NSString) {
             if matches(cached) { return cached }
+            guard request?.current != false else { return nil }
             recentItems.removeObject(forKey: path as NSString)
         }
         let items = dockItems()
-        if let path, let match = items.first(where: matches) {
-            recentItems.setObject(match, forKey: path as NSString)
-            return match
+        if let path {
+            for item in items {
+                guard request?.current != false else { return nil }
+                if matches(item) {
+                    recentItems.setObject(item, forKey: path as NSString)
+                    return item
+                }
+            }
         }
         // 运行期间应用被移动过时路径会对不上，退而求其次：名字完全相同且正在运行
         guard let name = app.localizedName, !name.isEmpty else { return nil }
-        return items.first {
-            attribute($0, kAXTitleAttribute, as: String.self) == name
-                && attribute($0, "AXIsApplicationRunning", as: Bool.self) == true
+        for item in items {
+            guard request?.current != false else { return nil }
+            if attribute(item, kAXTitleAttribute, as: String.self) == name,
+               attribute(item, "AXIsApplicationRunning", as: Bool.self) == true {
+                return item
+            }
         }
+        return nil
     }
 
     private static func canonicalPath(_ url: URL) -> String {

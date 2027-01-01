@@ -2,6 +2,9 @@ import AppKit
 
 /// 切换面板上的单个应用图标块，选中时白底加强调色描边。
 final class TileView: NSView {
+    private static let fullScreenBadgeImage = NSImage(
+        systemSymbolName: "arrow.up.left.and.arrow.down.right", accessibilityDescription: nil)
+
     var isSelected = false {
         didSet {
             guard isSelected != oldValue else { return }
@@ -9,11 +12,11 @@ final class TileView: NSView {
             needsDisplay = true
         }
     }
-    var indicator: WindowIndicator { marker.indicator }
+    var indicator: WindowIndicator { marker?.indicator ?? .visible }
     var onClick: (() -> Void)?
     var onHover: (() -> Void)?
 
-    private let marker = IndicatorView()
+    private var marker: IndicatorView?
     private let iconView: NSImageView
     private let fullScreenBadge: NSImageView?
     private let numberBadge: WindowNumberBadge?
@@ -30,14 +33,13 @@ final class TileView: NSView {
         iconView.imageScaling = .scaleProportionallyUpOrDown
         addSubview(iconView)
 
-        marker.indicator = indicator
-        addSubview(marker)
+        if indicator != .visible { setMarker(indicator) }
         if let badge = fullScreenBadge {
             badge.wantsLayer = true
             badge.layer?.backgroundColor = NSColor(white: 0.12, alpha: 0.9).cgColor
             badge.layer?.borderColor = NSColor.white.withAlphaComponent(0.9).cgColor
             badge.layer?.borderWidth = 1
-            badge.image = NSImage(systemSymbolName: "arrow.up.left.and.arrow.down.right", accessibilityDescription: nil)
+            badge.image = Self.fullScreenBadgeImage
             badge.contentTintColor = .white
             addSubview(badge)
         }
@@ -56,7 +58,7 @@ final class TileView: NSView {
         let iconSize = size * 0.875
         let inset = (size - iconSize) / 2
         iconView.frame = bounds.insetBy(dx: inset, dy: inset)
-        marker.resize(tileSize: size)
+        marker?.resize(tileSize: size)
         let side = min(size * 0.43, max(18, (size * 0.23).rounded()))
         if let number = numberBadge {
             let width = max(side, side * (0.4 + 0.38 * CGFloat(number.text.length))).rounded()
@@ -85,9 +87,18 @@ final class TileView: NSView {
         path.stroke()
     }
 
+    private func setMarker(_ indicator: WindowIndicator) {
+        if marker == nil {
+            let view = IndicatorView()
+            addSubview(view, positioned: .above, relativeTo: iconView)
+            marker = view
+        }
+        marker?.indicator = indicator
+    }
+
     func markHidden(name: String, index: Int, count: Int) {
-        marker.indicator = .hidden
-        marker.resize(tileSize: bounds.width)
+        setMarker(.hidden)
+        marker?.resize(tileSize: bounds.width)
         setAccessibilityLabel(indicator.accessibilityLabel(for: name, index: index, count: count))
     }
 
@@ -120,8 +131,6 @@ private final class IndicatorView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func resize(tileSize size: CGFloat) {
-        isHidden = indicator == .visible
-        guard !isHidden else { return }
         compact = size < 60
         var height = min(size * 0.32, max(9, size * 0.09625) + 3)
         var width = height

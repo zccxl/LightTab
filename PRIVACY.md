@@ -2,7 +2,7 @@
 
 [简体中文](#简体中文)
 
-LightTab 1.9.0 switches windows locally. Network access is limited to update
+LightTab 1.9.1 switches windows locally. Network access is limited to update
 checks you request or enable. LightTab sends no analytics, crash reports or
 usage data to the project. macOS manages its own security checks and diagnostics.
 
@@ -53,8 +53,8 @@ current event tap received ⌘Tab. If interception is unavailable, the setup
 window may request **Input Monitoring**. These macOS permissions are broad.
 The app works without Full Disk Access or Screen Recording.
 
-Recent switch targets, window query results and references to recently
-matched Dock items stay in process memory.
+Recent switch targets, window query results and bounded caches of running app
+references and recently matched Dock items stay in process memory.
 LightTab saves switcher settings, panel size, language and update preferences
 under `com.zxl.LightTab`. These can include the last check attempt, a skipped
 version, a reminder date and available release notes. macOS manages the optional
@@ -78,7 +78,7 @@ output before sharing a bug report.
 
 ## 简体中文
 
-LightTab 1.9.0 在本机处理窗口切换。只有你主动检查更新或开启自动检查时才联网。
+LightTab 1.9.1 在本机处理窗口切换。只有你主动检查更新或开启自动检查时才联网。
 应用不会向项目发送统计、崩溃报告或使用记录。macOS 自行管理系统安全检查和诊断设置。
 
 - **检查更新**　通过 HTTPS 向 GitHub 查询最新正式版。自动检查默认关闭，开启后每
@@ -106,7 +106,7 @@ LightTab 1.9.0 在本机处理窗口切换。只有你主动检查更新或开�
   本次开启拦截后是否收到过 ⌘Tab。
   如果仍无法接管，引导窗口会提示开启「输入监控」。这两项权限覆盖面较广。
   日常使用无需「完全磁盘访问权限」和「屏幕录制」。
-- **本地数据**　切换顺序、窗口查询结果和最近匹配的程序坞图标引用仅保存在进程内存中。
+- **本地数据**　切换顺序、窗口查询结果，以及带上限的运行中应用和最近匹配的程序坞图标引用仅保存在进程内存中。
   替换开关、面板大小、语言、自动检查开关、上次检查时间、跳过的版本、提醒日期和
   可用新版说明保存在 `com.zxl.LightTab` 的偏好设置里。登录项和授权由系统管理。
   启动时会清理早期版本留下的窗口标记和旧日志。

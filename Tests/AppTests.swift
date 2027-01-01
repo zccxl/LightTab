@@ -39,8 +39,13 @@ import AppKit
     let switcher = delegate.testSwitcher
     switcher.testPanel.alphaValue = 0
     switcher.testPanel.ignoresMouseEvents = true
+    check("首次展开菜单前暂缓创建缩放控件", delegate.testSizeView == nil)
+    if let menu = delegate.testMenu { menu.delegate?.menuNeedsUpdate?(menu) }
     if let menu = delegate.testMenu, let size = delegate.testSizeView {
-        func open() { menu.delegate?.menuWillOpen?(menu) }
+        func open() {
+            menu.delegate?.menuNeedsUpdate?(menu)
+            menu.delegate?.menuWillOpen?(menu)
+        }
         func close() { menu.delegate?.menuDidClose?(menu) }
         open()
         check("启动后沿用上次调的面板大小", switcher.scale == 1.4 && size.testValue == 1.4 && size.testStatus.hasPrefix("140%"),
@@ -90,6 +95,11 @@ import AppKit
     spin(2.6)
     check("从菜单打开的权限窗口不会自己关掉", window?.isVisible == true)
     window?.close()
+    spin(0.1)
+    let reopened = delegate.testOpenPermissions()
+    reopened?.alphaValue = 0
+    check("关闭权限窗口后释放控制器，再次打开时重建", reopened != nil && reopened !== window)
+    reopened?.close()
 
     let firstRun = OnboardingWindowController()
     firstRun.checkInterception = { .verifying }
@@ -113,7 +123,7 @@ import AppKit
     toggle()
     Permissions.simulated = (accessibility: false, listening: false)
     toggle()
-    window?.close()
+    delegate.testOpenPermissions()?.close()
     toggle()
     check("缺少权限时也能关闭替换开关", !intercepting && defaults.object(forKey: interceptKey) as? Bool == false)
     Permissions.simulated = nil
@@ -172,7 +182,11 @@ private func testUpdateMenu(_ menu: NSMenu, updates: UpdateController, permissio
     check("关闭后检查结束也不会重新弹窗", !updates.checking && windows().isEmpty)
     choose("自动检查更新")
     choose("发现新版 1.8.0…")
-    button("稍后提醒", in: view)?.performClick(nil)
+    guard let reopened = windows().first, let newView = reopened.contentView else {
+        return check("重新打开更新窗口", false)
+    }
+    check("关闭更新窗口后释放控制器，再次打开时重建", reopened !== window)
+    button("稍后提醒", in: newView)?.performClick(nil)
     check("从窗口推迟提醒，关闭窗口并隐藏菜单提示",
           !updates.automatic && windows().isEmpty && updates.available == nil &&
           menu.item(withTitle: "发现新版 1.8.0…")?.isHidden == true)

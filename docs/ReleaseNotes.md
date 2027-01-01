@@ -1,9 +1,9 @@
-LightTab 1.9.0 lets you pick a regular window inside the switcher.
+LightTab 1.9.1 focuses on responsiveness, slow-app resilience and a much smaller download.
 
-• Hold ⌘, select an app and press ↓. Use Tab or the left and right arrows to choose a window. Release ⌘ to switch, press ↑ to return or press Esc to cancel.
-• Visible windows come first. The number is temporary. The label shows the window’s size or state. The window list pauses ⌘Q and ⌘H.
-• Window details load on demand. Releasing ⌘ before the list arrives cancels the switch. LightTab checks focus after returning to a regular window on another Space.
-• Full-screen windows have Space directions and display markers. Hidden apps and minimized windows have distinct symbols. VoiceOver announces selections.
+• Visible regular apps on the current Space activate directly, reducing switch latency and avoiding unnecessary Dock lookups.
+• Expanding regular windows with ↓ now runs on a bounded concurrent queue and cancels superseded queries between reads, so an unresponsive app no longer blocks switching to another app’s windows.
+• Menu items, auxiliary windows and unused icon badges load on demand, while window scanning and history sorting do less work per switch.
+• Release build, icon and DMG optimizations shrink the installer by about 85% (under 200 KB) while keeping all ten icon sizes up to 1024 × 1024.
 
 To update, quit LightTab, drag LightTab.app from the disk image into Applications, replace the previous copy and reopen it.
 
@@ -11,12 +11,12 @@ Apple silicon · macOS 13 or later · Self-signed, without Apple notarization. S
 
 ---
 
-LightTab 1.9.0 支持在切换面板里直接选择普通窗口。
+LightTab 1.9.1 重点优化了切换响应、慢应用防阻塞和安装包体积。
 
-• 按住 ⌘ 选中应用后按 ↓，用 Tab 或左右键选窗口。松开 ⌘ 跳转，↑ 返回，Esc 取消。
-• 当前可见的窗口排在前面，名称行显示尺寸或状态，编号只在本次展开有效。展开期间暂停 ⌘Q 和 ⌘H。
-• 只在按 ↓ 时查询窗口详情。列表返回前松开 ⌘ 会取消切换。跨空间返回普通窗口后会再次核对焦点。
-• 全屏窗口显示方位或跨屏标记，隐藏与最小化各有标识。旁白可以播报选中项。
+• 当前桌面的可见普通应用改为直接激活，减少不必要的程序坞查找并缩短切换延迟。
+• 按 ↓ 展开普通窗口改为有上限的并发查询，并在读取间隙及时取消过期请求，避免单个卡顿应用阻塞其他应用的窗口展开。
+• 菜单项、辅助窗口和未使用的角标改为按需创建，同时精简了窗口扫描和历史排序开销。
+• 通过编译、图标和镜像压缩优化，安装包缩小约 85%（不到 200 KB），仍保留至 1024 × 1024 的全部 10 种图标尺寸。
 
 更新时请先退出 LightTab，再把安装包里的 LightTab.app 拖入「应用程序」，替换旧版后重新打开。
 

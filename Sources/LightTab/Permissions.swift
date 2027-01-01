@@ -68,6 +68,7 @@ enum InterceptionStatus {
 
 /// 权限窗口：首次运行时引导授权，平时可从菜单打开查看状态
 final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
+    var onClose: (() -> Void)?
     /// 按当前权限重新核对一次拦截，返回核对后的状态
     var checkInterception: () -> InterceptionStatus = { .blocked }
 
@@ -215,7 +216,11 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         closesWhenReady = false
         timer?.invalidate()
         timer = nil
-        DispatchQueue.main.async { NSApp.giveFocusBack() } // 等窗口真正关掉
+        DispatchQueue.main.async { [weak self] in
+            guard self?.window?.isVisible != true else { return }
+            self?.onClose?()
+            NSApp.giveFocusBack()
+        }
     }
 }
 

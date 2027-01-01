@@ -45,26 +45,47 @@ enum SpaceProbe {
 
     static func visibleWindowsOnAllSpaces() -> Set<Int>? { snapshot()?.visible }
 
+    static func windowNumbers(in list: CFArray) -> Set<Int>? {
+        let count = CFArrayGetCount(list)
+        var numbers = Set<Int>(minimumCapacity: count)
+        for index in 0..<count {
+            guard let raw = CFArrayGetValueAtIndex(list, index),
+                  let value = Unmanaged<AnyObject>.fromOpaque(raw).takeUnretainedValue() as? NSNumber,
+                  let number = Int(exactly: value) else { return nil }
+            numbers.insert(number)
+        }
+        return numbers
+    }
+
     static func snapshot() -> Snapshot? {
         guard let connection, let managedDisplaySpaces, let copyWindows,
               let displays = managedDisplaySpaces(connection)?.takeRetainedValue() as? [[String: Any]] else { return nil }
-        let descriptions = displays.flatMap { $0["Spaces"] as? [[String: Any]] ?? [] }
-        let spaces = descriptions.compactMap { $0["ManagedSpaceID"] as? Int }
+        var spaces: [Int] = []
+        var fullIDs: [Int] = []
+        var hasFullScreenSpace = false
+        for display in displays {
+            guard let descriptions = display["Spaces"] as? [[String: Any]] else { continue }
+            for space in descriptions {
+                let fullScreen = space["type"] as? Int == 4
+                if fullScreen { hasFullScreenSpace = true }
+                guard let id = space["ManagedSpaceID"] as? Int else { continue }
+                spaces.append(id)
+                if fullScreen { fullIDs.append(id) }
+            }
+        }
         guard !spaces.isEmpty else { return nil }
 
         func visibleWindows(in ids: [Int]) -> Set<Int>? {
             guard !ids.isEmpty else { return [] }
             var setTags: UInt64 = 0, clearTags: UInt64 = 0
             guard let numbers = copyWindows(connection, 0, ids as CFArray, 0x2, &setTags, &clearTags)?
-                .takeRetainedValue() as? [Int] else { return nil }
-            return Set(numbers)
+                .takeRetainedValue() else { return nil }
+            return windowNumbers(in: numbers)
         }
         guard let visible = visibleWindows(in: spaces) else { return nil }
-        let fullSpaces = descriptions.filter { $0["type"] as? Int == 4 }
-        guard !fullSpaces.isEmpty else {
+        guard hasFullScreenSpace else {
             return Snapshot(visible: visible, fullScreenWindows: [], onFullScreenSpaces: [])
         }
-        let fullIDs = fullSpaces.compactMap { $0["ManagedSpaceID"] as? Int }
         return assemble(displays: displays, visible: visible, members: visibleWindows(in: fullIDs))
     }
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.9.1 · Build 16
+
+- Activate visible regular apps on the current Space directly and poll
+  activation more frequently to make routine switching more responsive.
+- Reuse a bounded cache of running app references, reduce redundant work
+  in window scanning and history sorting, and build menu items, auxiliary
+  windows and unused tile badges lazily.
+- Run ↓ regular-window queries on a bounded concurrent queue and cancel
+  superseded Accessibility reads between calls so a slow or hung app does
+  not block expanding another app.
+- Optimize release compilation, icon encoding and disk image compression,
+  reducing the DMG from ~1.21 MiB to under 200 KiB while keeping all ten
+  icon sizes up to 1024 × 1024.
+
 ## 1.9.0 · Build 15
 
 - Press ↓ on an app to choose one of its regular windows in the same

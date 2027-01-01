@@ -1,4 +1,4 @@
-LightTab 1.9.0
+LightTab 1.9.1
 Apple silicon · macOS 13 or later · English and Simplified Chinese
 
 Install

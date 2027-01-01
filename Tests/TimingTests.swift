@@ -268,7 +268,7 @@ func testStowedCache() {
     }
     func read() -> Set<Int>? { slow.check([10: [window]])[10]?.numbers }
     _ = read()
-    advance(110, returning: nil)
+    advance(350, returning: nil)
     var warm: Set<Int>?
     let elapsed = milliseconds { warm = read() }
     let started = entered.wait(timeout: .now() + 1) == .success

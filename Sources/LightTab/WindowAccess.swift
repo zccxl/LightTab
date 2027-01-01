@@ -26,14 +26,17 @@ enum WindowAccess {
 
     /// 只在确认跳转时调用。AppKit 的 AXWindows 有时只包含当前桌面的窗口。
     static func window(pid: pid_t, number wanted: Int, current: () -> Bool = { true }) -> AXUIElement? {
-        guard getWindow != nil else { return nil }
+        guard current(), getWindow != nil else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.1)
         var value: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
-        if status == .cannotComplete { return nil }
-        if let windows = value as? [AXUIElement], let match = windows.first(where: { number(of: $0) == wanted }) {
-            return match
+        guard status != .cannotComplete, current() else { return nil }
+        if let windows = value as? [AXUIElement] {
+            for window in windows {
+                guard current() else { return nil }
+                if number(of: window) == wanted { return window }
+            }
         }
         guard let fromToken else { return nil }
         // 远端 AX 对象令牌由进程号、保留位、“coco”和 64 位对象序号构成。
@@ -41,11 +44,12 @@ enum WindowAccess {
         var token: [UInt32] = [UInt32(bitPattern: pid), 0, 0x636f636f, 0, 0]
         let deadline = DispatchTime.now() + .milliseconds(100)
         for index: UInt32 in 0..<4096 {
-            if DispatchTime.now() >= deadline || (index % 64 == 0 && !current()) { break }
+            if DispatchTime.now() >= deadline || !current() { break }
             token[3] = index
             let data = token.withUnsafeBytes { Data($0) }
             guard let candidate = fromToken(data as CFData)?.takeRetainedValue(),
                   number(of: candidate) == wanted else { continue }
+            guard current() else { return nil }
             var role: CFTypeRef?
             AXUIElementCopyAttributeValue(candidate, kAXRoleAttribute as CFString, &role)
             if role as? String == kAXWindowRole { return candidate }

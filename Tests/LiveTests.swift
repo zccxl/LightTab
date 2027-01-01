@@ -69,34 +69,39 @@ func testLive() {
         usleep(held)
         post(command, down: false, [])
     }
-    var times: [Double] = []
-    var flashed = false
-    for index in 0..<20 {
-        let source = index.isMultiple(of: 2) ? two : one
-        let target = index.isMultiple(of: 2) ? one : two
-        guard front == source.pid, target.isRunning else { break }
-        quickTap(held: 50_000)
-        let elapsed = milliseconds {
-            let deadline = Date().addingTimeInterval(1)
-            while front != target.pid && Date() < deadline {
-                if !flashed { flashed = panelShown }
-                spin(0.002)
+    func measureTaps(held: useconds_t) -> Bool {
+        var times: [Double] = []
+        var flashed = false
+        for index in 0..<20 {
+            let source = index.isMultiple(of: 2) ? two : one
+            let target = index.isMultiple(of: 2) ? one : two
+            guard front == source.pid, target.isRunning else { break }
+            quickTap(held: held)
+            let elapsed = milliseconds {
+                let deadline = Date().addingTimeInterval(1)
+                while front != target.pid && Date() < deadline {
+                    if !flashed { flashed = panelShown }
+                    spin(0.002)
+                }
             }
+            waitUntil(0.09) { flashed = flashed || panelShown; return false }
+            guard front == target.pid else { break }
+            times.append(elapsed)
         }
-        waitUntil(0.09) { flashed = flashed || panelShown; return false }
-        guard front == target.pid else { break }
-        times.append(elapsed)
+        let passed = times.count == 20 && !flashed
+        check("同桌面按住 \(held / 1000) 毫秒，快切 \(times.count)/20 次到达目标，面板未闪现", passed)
+        if !times.isEmpty {
+            let sorted = times.sorted(), p95 = Int(ceil(Double(times.count) * 0.95)) - 1
+            note(String(format: "松键到前台 P50 %.1f 毫秒，P95 %.1f 毫秒，最慢 %.1f 毫秒",
+                        sorted[times.count / 2], sorted[p95], sorted.last!))
+        }
+        return passed
     }
-    check("同桌面真实快切 \(times.count)/20 次到达目标，面板未闪现", times.count == 20 && !flashed)
-    if !times.isEmpty {
-        let sorted = times.sorted(), p95 = Int(ceil(Double(times.count) * 0.95)) - 1
-        note(String(format: "松键到前台 P50 %.1f 毫秒，P95 %.1f 毫秒，最慢 %.1f 毫秒",
-                    sorted[times.count / 2], sorted[p95], sorted.last!))
-    }
+    let singlesPassed = measureTaps(held: 50_000) && measureTaps(held: 5_000)
     let gaps: [useconds_t] = [0, 5_000, 12_000, 25_000, 50_000, 80_000]
     var returned = 0
     for gap in gaps {
-        guard front == two.pid, one.isRunning, times.count == 20 else { break }
+        guard singlesPassed, front == two.pid, one.isRunning else { break }
         quickTap(held: 5_000)
         usleep(gap)
         quickTap(held: 5_000)
